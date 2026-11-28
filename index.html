@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chi phí xe – Quang Anh</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#15201d;--muted:#66736f;--line:#e2e7e5;--brand:#1d4ed8;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7;--bad:#b91c1c;--badbg:#fee2e2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:40px}
+header{background:var(--brand);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px}
+header h1{font-size:19px;margin:0;flex:1}
+header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px}
+main{max-width:640px;margin:0 auto;padding:12px 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--brand)}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 14px;font:inherit;font-weight:600;background:#e8eefc;color:var(--brand);cursor:pointer}
+.btn.pri{background:var(--brand);color:#fff}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.full{width:100%}
+.btn:disabled{opacity:.5}
+.mic{width:100%;padding:16px;font-size:18px;background:var(--brand);color:#fff;border-radius:14px}
+.mic.on{background:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.75}}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
+.found{font-size:13px;margin-top:4px;color:var(--ok)}
+.found.err{color:var(--bad)}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:var(--ink)}
+.chk input{width:22px;height:22px}
+.sum{background:#f0f5ff;border-radius:12px;padding:12px;margin-top:12px}
+.sum div{display:flex;justify-content:space-between;padding:3px 0}
+.sum .tot{border-top:1px dashed #9db4ec;margin-top:6px;padding-top:8px;font-size:20px;font-weight:700;color:var(--brand)}
+.msg{padding:10px 12px;border-radius:10px;margin-top:10px;font-size:14px}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.trip{border-top:1px solid var(--line);padding:10px 0}
+.trip:first-child{border-top:0}
+.trip .t1{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.trip .t2{font-size:13px;color:var(--muted)}
+.trip .edit{background:none;border:0;color:var(--brand);font-size:13px;padding:2px 0;margin-right:16px;cursor:pointer}
+.editing{outline:3px solid #f59e0b;outline-offset:2px}
+.trip .del{background:none;border:0;color:var(--bad);font-size:13px;padding:2px 0;cursor:pointer}
+.day{font-weight:700;margin:12px 0 2px;color:var(--brand);display:flex;justify-content:space-between}
+.hide{display:none}
+.fm{position:relative}
+.fm input{padding-right:52px}
+.fm .fmic{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:38px;border:0;border-radius:9px;background:#e8eefc;font-size:18px;cursor:pointer}
+.fm .fmic.on{background:var(--bad);animation:pulse 1.2s infinite}
+.fm input[type=date]{padding-right:52px}
+.pay.sel{background:var(--brand);color:#fff}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:20px;margin-left:4px;font-weight:600}
+.tag.cty{background:#e8eefc;color:var(--brand)}.tag.khach{background:var(--warnbg);color:var(--warn)}
+a{color:var(--brand)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚗 Chi phí xe</h1>
+  <button id="bSet">⚙️ Cài đặt</button>
+</header>
+<main>
+
+<section class="card hide" id="cSet">
+  <h2>⚙️ Cài đặt cách tính</h2>
+  <label>Cách tính tiền xe</label>
+  <select id="sMode">
+    <option value="aha">Theo giá Ahamove – xe máy Siêu tốc</option>
+    <option value="xang">Tự chạy xe – tính tiền xăng + hao mòn</option>
+  </select>
+  <div id="ahaBox">
+    <div class="row">
+      <div><label>Mở cửa: số km đầu</label><input id="aK1" type="number" inputmode="decimal" step="0.1"></div>
+      <div><label>Giá số km đầu (đ)</label><input id="aP1" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <div><label>Mốc 2: đến km</label><input id="aK2" type="number" inputmode="decimal" step="0.1"></div>
+      <div><label>Giá đến mốc 2 (đ)</label><input id="aP2" type="number" inputmode="numeric"></div>
+    </div>
+    <label>Mỗi km tiếp theo (đ / km)</label>
+    <input id="aPk" type="number" inputmode="numeric">
+    <p class="hint">Mặc định theo bảng giá Ahamove (Siêu tốc, xe máy): 2 km đầu 15.709đ · đến 3 km 19.636đ · từ km thứ 3: 5.400đ/km. Giá Ahamove có thể đổi theo giờ cao điểm / mưa – thấy khác thì sửa ở đây. <button type="button" class="btn" id="aReset" style="padding:4px 10px;font-size:13px">Về giá mặc định</button></p>
+  </div>
+  <p class="hint" style="margin-top:12px"><b>Thông số tự chạy xe</b> (dùng khi chọn “Tự chạy xe”, và để so sánh)</p>
+  <label>Loại xe</label>
+  <select id="sType">
+    <option value="xm">Xe máy</option>
+    <option value="ot">Ô tô</option>
+    <option value="tai">Xe tải</option>
+  </select>
+  <div class="row">
+    <div><label>Hao xăng (lít / 100 km)</label><input id="sFuel" type="number" inputmode="decimal" step="0.1"></div>
+    <div><label>Giá xăng (đ / lít)</label><input id="sPrice" type="number" inputmode="numeric"></div>
+  </div>
+  <label>Hao mòn, bảo dưỡng… (đ / km) – không có thì để 0</label>
+  <input id="sWear" type="number" inputmode="numeric">
+  <label>Điểm đi mặc định</label>
+  <input id="sHome" placeholder="VD: 525/9/55 Quang Trung, Phường 10, Gò Vấp">
+  <label class="chk"><input type="checkbox" id="sRound"> Mặc định tính cả chiều về (khứ hồi)</label>
+  <p class="hint" id="sPerKm"></p>
+  <button class="btn pri full" id="bSaveSet">Lưu cài đặt</button>
+</section>
+
+<section class="card">
+  <h2>🎙️ Đọc chuyến đi</h2>
+  <button class="btn mic" id="bMic">🎙️ Bấm để nói</button>
+  <p class="hint">Ví dụ: “Hôm nay ngày 28/11, điểm đi 525/9/55 Quang Trung phường 10 Gò Vấp, điểm đến 167 Quốc lộ 13 Bình Thạnh, phí chành 50 nghìn”.<br>Nếu nút micro không chạy, bấm vào ô dưới rồi dùng nút 🎤 trên bàn phím điện thoại.</p>
+  <textarea id="voice" placeholder="Chữ đọc được sẽ hiện ở đây (có thể gõ / dán vào)"></textarea>
+  <button class="btn full" id="bParse" style="margin-top:8px">⬇️ Điền vào các ô bên dưới</button>
+  <div id="editMsg"></div>
+</section>
+
+<section class="card">
+  <h2>📝 Chuyến đi</h2>
+  <div class="row">
+    <div><label>📅 Ngày</label><input id="fDate" type="date"></div>
+    <div><label>👤 Đơn của ai</label><input id="fWho" placeholder="Tên khách / đơn"></div>
+  </div>
+  <label>💵 Ai trả ship?</label>
+  <div class="row" id="payBox">
+    <button type="button" class="btn pay" data-v="cty">🏢 Công ty trả</button>
+    <button type="button" class="btn pay" data-v="khach">🙋 Khách trả</button>
+  </div>
+  <label>📍 Điểm đi</label>
+  <input id="fFrom" placeholder="Địa chỉ điểm đi">
+  <div class="found" id="gFrom"></div>
+  <label>🏁 Điểm đến</label>
+  <input id="fTo" placeholder="Địa chỉ điểm đến">
+  <div class="found" id="gTo"></div>
+  <button class="btn pri full" id="bCalc" style="margin-top:12px">🧮 Tính quãng đường &amp; chi phí</button>
+  <div id="calcMsg"></div>
+
+  <div class="row">
+    <div><label>Quãng đường 1 chiều (km)</label><input id="fKm" type="number" inputmode="decimal" step="0.1" placeholder="Tự tính / tự sửa"></div>
+    <div><label>&nbsp;</label><label class="chk" style="margin-top:0;height:44px"><input type="checkbox" id="fRound"> Khứ hồi</label></div>
+  </div>
+  <div class="row">
+    <div><label>Phí chành (đ)</label><input id="fChanh" type="number" inputmode="numeric" placeholder="0"></div>
+    <div><label>Gửi xe, cầu đường (đ)</label><input id="fOther" type="number" inputmode="numeric" placeholder="0"></div>
+  </div>
+  <label>Ghi chú</label>
+  <input id="fNote" placeholder="VD: giao loa, thu tiền hàng">
+  <div id="map" class="hint"></div>
+
+  <div class="sum" id="sum"></div>
+  <button class="btn ok full" id="bSave" style="margin-top:12px">💾 Lưu chuyến đi</button>
+  <button class="btn full hide" id="bCancelEdit" style="margin-top:8px">✖ Hủy sửa</button>
+</section>
+
+<section class="card">
+  <h2 style="display:flex;justify-content:space-between;align-items:center">📒 Sổ chuyến đi
+    <select id="hMonth" style="width:auto;padding:6px 8px;font-size:14px"></select></h2>
+  <div class="sum" id="hSum" style="margin-top:0"></div>
+  <div id="hList"></div>
+  <button class="btn full" id="bCsv" style="margin-top:10px">📥 Tải file Excel (CSV) tháng này</button>
+</section>
+
+</main>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var LS_SET='xe_set',LS_TRIPS='xe_trips';
+var AHA={k1:2,p1:15709,k2:3,p2:19636,pk:5400};
+var DEF={xm:{fuel:2.5,wear:300},ot:{fuel:8,wear:1500},tai:{fuel:12,wear:2500}};
+
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var set=load(LS_SET,{});
+set=Object.assign({mode:'aha',aha:Object.assign({},AHA),type:'xm',fuel:2.5,price:21000,wear:300,home:'',round:false},set);
+function ahaPrice(km){var a=set.aha;if(km<=0)return 0;if(km<=a.k1)return a.p1;if(km<=a.k2)return a.p2;return Math.round(a.p2+(km-a.k2)*a.pk)}
+var trips=load(LS_TRIPS,[]);
+
+function num(v){v=parseFloat(v);return isFinite(v)?v:0}
+function money(n){return Math.round(n).toLocaleString('vi-VN')+' đ'}
+function pad(n){return (n<10?'0':'')+n}
+function isoDate(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function viDate(s){var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function perKm(){return set.fuel/100*set.price+set.wear}
+
+/* ---------- Cài đặt ---------- */
+function fillSet(){
+  $('sMode').value=set.mode;fillAha(set.aha);
+  $('sType').value=set.type;$('sFuel').value=set.fuel;$('sPrice').value=set.price;
+  $('sWear').value=set.wear;$('sHome').value=set.home;$('sRound').checked=!!set.round;showPerKm();
+}
+function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none'}
+$('sMode').onchange=function(){$('ahaBox').style.display=this.value==='aha'?'':'none'};
+$('aReset').onclick=function(){fillAha(AHA)};
+function showPerKm(){
+  var f=num($('sFuel').value),p=num($('sPrice').value),w=num($('sWear').value);
+  $('sPerKm').textContent='→ Mỗi km tốn khoảng '+money(f/100*p+w)+' (xăng '+money(f/100*p)+' + hao mòn '+money(w)+')';
+}
+$('bSet').onclick=function(){$('cSet').classList.toggle('hide');fillSet()};
+$('sType').onchange=function(){var d=DEF[this.value];$('sFuel').value=d.fuel;$('sWear').value=d.wear;showPerKm()};
+['sFuel','sPrice','sWear'].forEach(function(id){$(id).oninput=showPerKm});
+$('bSaveSet').onclick=function(){
+  set={mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked};
+  save(LS_SET,set);$('cSet').classList.add('hide');
+  if(!$('fFrom').value.trim())$('fFrom').value=set.home;
+  $('fRound').checked=set.round;updSum();
+};
+
+/* ---------- Ghi âm ---------- */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,recOn=false,baseText='';
+$('bMic').onclick=function(){
+  if(!SR){alert('Trình duyệt này không hỗ trợ ghi âm trực tiếp.\nHãy bấm vào ô chữ rồi dùng nút 🎤 trên bàn phím điện thoại (hoặc mở trang bằng Chrome).');$('voice').focus();return}
+  if(recOn){rec.stop();return}
+  rec=new SR();rec.lang='vi-VN';rec.interimResults=true;rec.continuous=true;
+  baseText=$('voice').value.trim();
+  rec.onresult=function(e){
+    var fin='',tmp='';
+    for(var i=0;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t+' ';else tmp+=t}
+    $('voice').value=(baseText?baseText+' ':'')+fin+tmp;
+  };
+  rec.onend=function(){recOn=false;$('bMic').classList.remove('on');$('bMic').textContent='🎙️ Bấm để nói';if($('voice').value.trim())doParse()};
+  rec.onerror=function(e){if(e.error==='not-allowed')alert('Chưa cho phép dùng micro. Vào cài đặt trình duyệt để cho phép.')};
+  rec.start();recOn=true;$('bMic').classList.add('on');$('bMic').textContent='⏹️ Đang nghe… bấm để dừng';
+};
+
+/* ---------- Ghi âm từng ô ---------- */
+var fieldRec=null;
+function viToNum(t){ // "hai mươi lăm" -> 25 (đơn giản)
+  var w=noAcc(t).split(/\s+/),n=0,cur=0,hit=false;
+  w.forEach(function(x){
+    if(x in NUMW){hit=true;var v=NUMW[x];if(v===10)cur=(cur||1)*10;else cur+=v}
+    else if(x==='muoi'){hit=true;cur=(cur||1)*10}
+    else if(x==='tram'){hit=true;cur=(cur||1)*100}
+    else if(x==='nghin'||x==='ngan'){hit=true;n+=(cur||1)*1000;cur=0}
+    else if(x==='trieu'){hit=true;n+=(cur||1)*1e6;cur=0}
+  });
+  return hit?n+cur:null;
+}
+function heardNum(t,isMoney){
+  var low=noAcc(t).replace(/\s*(phay|cham)\s*/g,',');
+  if(/\d/.test(low)){
+    if(isMoney)return readMoney(low);
+    var m=low.match(/\d+(?:[.,]\d+)?/);return m?parseFloat(m[0].replace(',','.')):null;
+  }
+  var v=viToNum(t);if(v==null)return null;
+  if(isMoney&&v<1000)v*=1000;return v;
+}
+var FIELD_FILL={
+  fDate:function(t){var r=parseText('ngày '+t.replace(/^\s*ng[aà]y\s*/i,''));if(!r.date)r=parseText(t);if(r.date){$('fDate').value=r.date;return true}},
+  fWho:function(t){$('fWho').value=t.replace(/^\s*(đơn (hàng )?của|đơn)\s+/i,'');return true},
+  fFrom:function(t){$('fFrom').value=cleanAddr(t);return true},
+  fTo:function(t){$('fTo').value=cleanAddr(t);return true},
+  fKm:function(t){var v=heardNum(t);if(v!=null){$('fKm').value=v;return true}},
+  fChanh:function(t){var v=heardNum(t,true);if(v!=null){$('fChanh').value=v;return true}},
+  fOther:function(t){var v=heardNum(t,true);if(v!=null){$('fOther').value=v;return true}},
+  fNote:function(t){$('fNote').value=($('fNote').value?$('fNote').value+' ':'')+t;return true}
+};
+function listenField(id,btn){
+  if(!SR){alert('Trình duyệt này không ghi âm trực tiếp được.\nBấm vào ô rồi dùng nút 🎤 trên bàn phím điện thoại.');$(id).focus();return}
+  if(fieldRec){fieldRec.stop();return}
+  var r=new SR();r.lang='vi-VN';r.interimResults=false;r.continuous=false;fieldRec=r;
+  btn.classList.add('on');btn.textContent='⏹️';
+  r.onresult=function(e){
+    var t=e.results[0][0].transcript.normalize('NFC').trim();
+    if(FIELD_FILL[id](t)){if(id==='fFrom'||id==='fTo')$(id).dispatchEvent(new Event('input'));updSum()}
+    else alert('Chưa nghe rõ: “'+t+'”. Hãy nói lại hoặc gõ tay.');
+  };
+  r.onerror=function(e){if(e.error==='not-allowed')alert('Chưa cho phép dùng micro.')};
+  r.onend=function(){fieldRec=null;btn.classList.remove('on');btn.textContent='🎤'};
+  r.start();
+}
+Object.keys(FIELD_FILL).forEach(function(id){
+  var inp=$(id),w=document.createElement('div');w.className='fm';
+  inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+  var b=document.createElement('button');b.type='button';b.className='fmic';b.textContent='🎤';b.title='Bấm để nói vào ô này';
+  b.onclick=function(){listenField(id,b)};w.appendChild(b);
+});
+window.XE_FILL=function(id,t){FIELD_FILL[id](t);if(id==='fFrom'||id==='fTo')$(id).dispatchEvent(new Event('input'));updSum()};
+
+/* ---------- Đọc câu nói ---------- */
+function noAcc(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase()}
+var NUMW={khong:0,mot:1,hai:2,ba:3,bon:4,tu:4,nam:5,lam:5,sau:6,bay:7,tam:8,chin:9,muoi:10};
+function readMoney(s){ // s đã bỏ dấu
+  var m=s.match(/(\d[\d.,]*)\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*(\d+)?/);
+  if(!m)return 0;
+  var n=parseFloat(m[1].replace(/[.,](?=\d{3}(\D|$))/g,'').replace(',','.'));
+  var u=m[2]||'';
+  if(u==='trieu'||u==='tr'){n*=1e6;if(m[3])n+=parseFloat(m[3])*Math.pow(10,6-m[3].length)}
+  else if(/^(nghin|ngan|k|ca|lit|xi)$/.test(u))n*=1000;
+  else if(n<1000)n*=1000; // "phí chành 50" hiểu là 50.000
+  return Math.round(n);
+}
+function cleanAddr(s){
+  s=s.replace(/\s+(xẹt|xuyệt|sẹc|trên|gạch)\s+(?=\d)/gi,'/')
+     .replace(/(\d)\s*\/\s*(\d)/g,'$1/$2')
+     .replace(/\b(số nhà|số)\s+/i,'');
+  // bỏ các câu phụ kiểu "địa chỉ này tôi có thể sửa", "tự tính chi phí"
+  var cut=noAcc(s).search(/\b(dia chi nay|toi co the|tu tinh|tinh chi phi|them dong|neu co)\b/);
+  if(cut>=0)s=s.slice(0,cut);
+  return s.replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,'').replace(/\s{2,}/g,' ');
+}
+function parseText(txt){
+  var out={},low=noAcc(txt),now=new Date();
+  // Ngày
+  var d=low.match(/ngay\s*(\d{1,2})\s*(?:\/|-|thang|\.)\s*(\d{1,2})(?:\s*(?:\/|-|nam|\.)\s*(\d{2,4}))?/)||low.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b(?!\s*\/)/);
+  if(d){var y=d[3]?+d[3]:now.getFullYear();if(y<100)y+=2000;var dd=new Date(y,+d[2]-1,+d[1]);if(!isNaN(dd)&&+d[2]<=12)out.date=isoDate(dd)}
+  else if(/hom qua/.test(low)){var h=new Date(now);h.setDate(h.getDate()-1);out.date=isoDate(h)}
+  else if(/hom nay/.test(low))out.date=isoDate(now);
+  // Vị trí các từ khóa (chuỗi bỏ dấu cùng độ dài với chuỗi gốc sau normalize NFC)
+  var kFrom=/(diem di|diem xuat phat|xuat phat|noi di|di tu)\s*(tu)?\s*[:,]?/,
+      kTo=/(diem den|noi den|diem toi|den dia chi|giao den|giao toi)\s*[:,]?/,
+      kChanh=/phi chanh|tien chanh|chanh xe|gui chanh/,
+      kOther=/gui xe|cau duong|phi cau|tram thu phi|bot/;
+  var mF=low.match(kFrom),mT=low.match(kTo);
+  if(!mT){var alt=low.match(/\s(den|toi)\s/);if(alt&&mF&&alt.index>mF.index)mT=alt}
+  var kPay=/(khach (hang )?|cong ty |shop |minh )(tra|chiu|thanh toan)|\bship\b|free ship|\bdon (hang )?cua\b/;
+  var ends=[];[kChanh,kOther,kPay].forEach(function(r){var g=new RegExp(r.source,'g'),m;while((m=g.exec(low)))ends.push(m.index)});
+  function sliceTo(start,others){var e=txt.length;others.forEach(function(i){if(i>start&&i<e)e=i});return txt.slice(start,e)}
+  if(mF){var sF=mF.index+mF[0].length;out.from=cleanAddr(sliceTo(sF,ends.concat(mT?[mT.index]:[])))}
+  if(mT){var sT=mT.index+mT[0].length;out.to=cleanAddr(sliceTo(sT,ends.concat(mF&&mF.index>mT.index?[mF.index]:[])))}
+  var mc=low.match(/(phi chanh|tien chanh|chanh xe|gui chanh)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);
+  if(mc)out.chanh=readMoney(mc[2]);
+  var mo=low.match(/(gui xe|cau duong|phi cau|tram thu phi|bot)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);
+  if(mo)out.other=readMoney(mo[2]);
+  if(/khu hoi|ca di lan ve|ca chieu ve|di ve/.test(low))out.round=true;
+  if(/khach (hang )?(tra|chiu|thanh toan)|khach tra ship|ship khach/.test(low))out.pay='khach';
+  else if(/(cong ty|shop|cua hang|minh) (tra|chiu|thanh toan)|ship cong ty|free ship|mien phi ship/.test(low))out.pay='cty';
+  var mw=low.match(/\b(don hang cua|don cua|don hang|don|giao cho|cua khach|khach hang|khach)\s+(?!(hang\b|tra\b|chiu\b))/);
+  if(mw){var sw=mw.index+mw[0].length,rest=txt.slice(sw),lr=low.slice(sw);
+    var e=lr.search(/[,.;]|\s(diem|noi|xuat phat|di tu|phi|khach tra|cong ty|ship|tu\s|hom nay|ngay\s|den\s)/);
+    var w=(e>=0?rest.slice(0,e):rest).trim();if(w&&w.split(/\s+/).length<=6)out.who=w}
+  return out;
+}
+function doParse(){
+  var txt=$('voice').value.normalize('NFC').trim();if(!txt)return;
+  var r=parseText(txt);
+  if(r.date)$('fDate').value=r.date;
+  if(r.from)$('fFrom').value=r.from;
+  if(r.to)$('fTo').value=r.to;
+  if(r.chanh!=null)$('fChanh').value=r.chanh;
+  if(r.other!=null)$('fOther').value=r.other;
+  if(r.round)$('fRound').checked=true;
+  if(r.who)$('fWho').value=r.who;
+  if(r.pay)setPay(r.pay);
+  $('fKm').value='';$('gFrom').textContent='';$('gTo').textContent='';
+  updSum();
+  $('editMsg').innerHTML='<div class="msg warn">✏️ Đã điền xong. Chữ ở trên hoặc ô nào bên dưới bị sai thì <b>bấm vào sửa trực tiếp</b> (sửa chữ ở trên thì bấm “Điền” lại). Sửa địa chỉ xong bấm <b>Tính lại</b>.</div>';
+  if($('fFrom').value.trim()&&$('fTo').value.trim())calc();
+  $('fDate').scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('bParse').onclick=doParse;
+
+/* ---------- Tìm địa chỉ & tính đường ---------- */
+var CITY='Hồ Chí Minh';
+function variants(a){
+  var v=[],s=a.replace(/\bp\.?\s*(\d+)/gi,'Phường $1').replace(/\bq\.?\s*(\d+)/gi,'Quận $1').replace(/\bql\s*/gi,'Quốc lộ ');
+  var hasCity=/hồ chí minh|hcm|sài gòn|hà nội|bình dương|đồng nai|long an|tỉnh|thành phố|tp\b/i.test(s);
+  var full=hasCity?s:s+', '+CITY;
+  v.push(full);
+  var noHouse=full.replace(/^\s*[\d\/A-Za-z-]*\d[\d\/A-Za-z-]*\s+/,'');
+  if(noHouse!==full)v.push(noHouse);
+  var noWard=noHouse.replace(/,?\s*phường\s*[^,]+/i,'');
+  if(noWard!==noHouse)v.push(noWard);
+  return v;
+}
+function geocode(addr){
+  var list=variants(addr),i=0;
+  function next(){
+    if(i>=list.length)return Promise.reject(new Error('Không tìm thấy địa chỉ'));
+    var q=list[i++];
+    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&accept-language=vi&q='+encodeURIComponent(q))
+      .then(function(r){return r.json()})
+      .then(function(j){if(j&&j[0])return {lat:+j[0].lat,lon:+j[0].lon,name:j[0].display_name,exact:i===1};return next()});
+  }
+  return next();
+}
+function route(a,b){
+  return fetch('https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=false')
+    .then(function(r){return r.json()})
+    .then(function(j){if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('Không tìm được đường đi');return j.routes[0]});
+}
+function showFound(el,g){el.className='found';el.textContent=(g.exact?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(g.exact?'':' (gần đúng – kiểm tra lại)')}
+function calc(){
+  var f=$('fFrom').value.trim(),t=$('fTo').value.trim();
+  if(!f||!t){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return}
+  $('bCalc').disabled=true;$('bCalc').textContent='⏳ Đang tính…';$('calcMsg').innerHTML='';
+  var ga,gb;
+  geocode(f).then(function(g){ga=g;showFound($('gFrom'),g);return geocode(t)},function(e){$('gFrom').className='found err';$('gFrom').textContent='✖ Không tìm thấy điểm đi';throw e})
+  .then(function(g){gb=g;showFound($('gTo'),g);return route(ga,gb)},function(e){if(ga){$('gTo').className='found err';$('gTo').textContent='✖ Không tìm thấy điểm đến'}throw e})
+  .then(function(r){
+    var km=Math.round(r.distance/100)/10;$('fKm').value=km;
+    $('calcMsg').innerHTML='<div class="msg ok">Quãng đường khoảng <b>'+km+' km</b>, đi mất khoảng '+Math.round(r.duration/60)+' phút. Sai thì sửa số km bên dưới.</div>';
+    updSum();
+  })
+  .catch(function(e){$('calcMsg').innerHTML='<div class="msg warn">'+esc(e.message||'Lỗi mạng')+'. Hãy sửa lại địa chỉ (ghi rõ tên đường, quận) rồi bấm tính lại, hoặc tự nhập số km.</div>'})
+  .then(function(){$('bCalc').disabled=false;$('bCalc').textContent='🧮 Tính quãng đường & chi phí';updMap()});
+}
+$('bCalc').onclick=calc;
+function updMap(){
+  var f=$('fFrom').value.trim(),t=$('fTo').value.trim();
+  $('map').innerHTML=f&&t?'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(f)+'&destination='+encodeURIComponent(t)+'">🗺️ Xem đường trên Google Maps</a>':'';
+}
+
+/* ---------- Ai trả ship ---------- */
+var pay='cty';
+function setPay(v){pay=v;[].forEach.call(document.querySelectorAll('.pay'),function(b){b.classList.toggle('sel',b.dataset.v===v)});updSum()}
+$('payBox').onclick=function(e){var b=e.target.closest('.pay');if(b)setPay(b.dataset.v)};
+function payName(v){return v==='khach'?'Khách trả':'Công ty trả'}
+
+/* ---------- Tổng chi phí ---------- */
+function cur(){
+  var km=num($('fKm').value),round=$('fRound').checked,tkm=km*(round?2:1);
+  var fuel=tkm*set.fuel/100*set.price,wear=tkm*set.wear,ch=num($('fChanh').value),ot=num($('fOther').value);
+  var aha=round?ahaPrice(km)*2:ahaPrice(km),self=Math.round(fuel+wear),ship=set.mode==='aha'?aha:self;
+  return {date:$('fDate').value,from:$('fFrom').value.trim(),to:$('fTo').value.trim(),km:km,round:round,tkm:Math.round(tkm*10)/10,
+    fuel:Math.round(fuel),wear:Math.round(wear),chanh:ch,other:ot,note:$('fNote').value.trim(),who:$('fWho').value.trim(),pay:pay,mode:set.mode,aha:aha,self:self,ship:ship,total:Math.round(ship+ch+ot)};
+}
+function updSum(){
+  var c=cur(),h='';
+  h+='<div><span>Ngày</span><b>'+(c.date?viDate(c.date):'—')+'</b></div>';
+  h+='<div><span>Đơn của</span><b>'+(esc(c.who)||'—')+'</b></div>';
+  h+='<div><span>Ship</span><b>'+payName(c.pay)+'</b></div>';
+  h+='<div><span>Quãng đường'+(c.round?' (khứ hồi)':'')+'</span><b>'+c.tkm+' km</b></div>';
+  if(c.mode==='aha')h+='<div><span>Cước Ahamove'+(c.round?' (2 chiều)':'')+'</span><b>'+money(c.aha)+'</b></div>';
+  else{h+='<div><span>Tiền xăng</span><b>'+money(c.fuel)+'</b></div>';if(set.wear)h+='<div><span>Hao mòn xe</span><b>'+money(c.wear)+'</b></div>'}
+  if(c.chanh)h+='<div><span>Phí chành</span><b>'+money(c.chanh)+'</b></div>';
+  if(c.other)h+='<div><span>Gửi xe, cầu đường</span><b>'+money(c.other)+'</b></div>';
+  h+='<div class="tot"><span>TỔNG CHI PHÍ</span><span>'+money(c.total)+'</span></div>';
+  h+='<div class="hint" style="display:block">'+(c.pay==='khach'?'→ Khách trả: thu của khách '+money(c.total):'→ Công ty trả: tính vào chi phí công ty '+money(c.total))+(c.km?'<br>So sánh: '+(c.mode==='aha'?'tự chạy xe ≈ '+money(c.self):'gọi Ahamove ≈ '+money(c.aha)):'')+'</div>';
+  $('sum').innerHTML=h;updMap();
+}
+['fFrom','fTo'].forEach(function(id){$(id).addEventListener('input',function(){
+  var g=$(id==='fFrom'?'gFrom':'gTo');if(g.textContent){g.className='found err';g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}
+  $('bCalc').textContent='🔄 Tính lại quãng đường & chi phí';})});
+['fKm','fChanh','fOther','fRound','fFrom','fTo'].forEach(function(id){$(id).addEventListener('input',updSum);$(id).addEventListener('change',updSum)});
+
+/* ---------- Lưu & sổ chuyến ---------- */
+$('bSave').onclick=function(){
+  var c=cur();
+  if(!c.date){alert('Chưa chọn ngày');return}
+  if(!c.from||!c.to){alert('Chưa có điểm đi / điểm đến');return}
+  if(!c.km&&!c.chanh&&!c.other){alert('Chưa có số km. Bấm "Tính quãng đường" hoặc tự nhập số km.');return}
+  if(editId){c.id=editId;trips=trips.map(function(t){return t.id===editId?c:t})}else{c.id=Date.now();trips.push(c)}
+  save(LS_TRIPS,trips);var wasEdit=!!editId;endEdit();
+  $('fTo').value='';$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';$('voice').value='';setPay('cty');
+  $('gTo').textContent='';$('calcMsg').innerHTML='<div class="msg ok">✔ '+(wasEdit?'Đã lưu thay đổi.':'Đã lưu chuyến đi.')+'</div>';$('editMsg').innerHTML='';
+  $('fFrom').value=set.home||c.from;$('fRound').checked=!!set.round;
+  updSum();fillMonths(c.date.slice(0,7));renderList();
+};
+function fillMonths(sel){
+  var ms={},cm=isoDate(new Date()).slice(0,7);ms[cm]=1;trips.forEach(function(t){ms[t.date.slice(0,7)]=1});
+  var keys=Object.keys(ms).sort().reverse(),cv=sel||$('hMonth').value||cm;
+  $('hMonth').innerHTML=keys.map(function(k){var p=k.split('-');return '<option value="'+k+'"'+(k===cv?' selected':'')+'>Tháng '+p[1]+'/'+p[0]+'</option>'}).join('');
+}
+function monthTrips(){var m=$('hMonth').value;return trips.filter(function(t){return t.date.slice(0,7)===m}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id})}
+function renderList(){
+  var list=monthTrips(),tot=0,km=0,ch=0,cty=0,kh=0,h='',lastDay='';
+  var byDay={};list.forEach(function(t){byDay[t.date]=(byDay[t.date]||0)+t.total;tot+=t.total;km+=t.tkm;ch+=t.chanh;if(t.pay==='khach')kh+=t.total;else cty+=t.total});
+  list.forEach(function(t){
+    if(t.date!==lastDay){lastDay=t.date;h+='<div class="day"><span>📅 '+viDate(t.date)+'</span><span>'+money(byDay[t.date])+'</span></div>'}
+    h+='<div class="trip"><div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+'<span class="tag '+(t.pay==='khach'?'khach':'cty')+'">'+payName(t.pay)+'</span><br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+'</span></span><span>'+money(t.total)+'</span></div>'+
+      '<div class="t2">'+t.tkm+' km'+(t.round?' (khứ hồi)':'')+(t.mode==='aha'?' · cước Ahamove '+money(t.ship):' · xăng '+money(t.fuel)+(t.wear?' · hao mòn '+money(t.wear):''))+(t.chanh?' · chành '+money(t.chanh):'')+(t.other?' · khác '+money(t.other):'')+(t.note?' · '+esc(t.note):'')+'</div>'+
+      '<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
+  });
+  $('hList').innerHTML=h||'<p class="hint">Chưa có chuyến nào trong tháng này.</p>';
+  $('hSum').innerHTML='<div><span>Số chuyến</span><b>'+list.length+'</b></div><div><span>Tổng km</span><b>'+(Math.round(km*10)/10)+' km</b></div><div><span>Phí chành</span><b>'+money(ch)+'</b></div><div><span>🏢 Công ty trả</span><b>'+money(cty)+'</b></div><div><span>🙋 Khách trả</span><b>'+money(kh)+'</b></div><div class="tot"><span>TỔNG THÁNG</span><span>'+money(tot)+'</span></div>';
+}
+$('hMonth').onchange=renderList;
+var editId=0;
+function startEdit(t){
+  editId=t.id;
+  $('fDate').value=t.date;$('fWho').value=t.who||'';setPay(t.pay||'cty');$('fFrom').value=t.from;$('fTo').value=t.to;
+  $('fKm').value=t.km||'';$('fRound').checked=!!t.round;$('fChanh').value=t.chanh||'';$('fOther').value=t.other||'';$('fNote').value=t.note||'';
+  $('gFrom').textContent='';$('gTo').textContent='';$('bCalc').textContent='🧮 Tính quãng đường & chi phí';
+  $('calcMsg').innerHTML='<div class="msg warn">✏️ Đang sửa chuyến ngày '+viDate(t.date)+'. Sửa xong bấm “Lưu thay đổi”.</div>';
+  $('bSave').textContent='💾 Lưu thay đổi';$('bCancelEdit').classList.remove('hide');
+  $('fDate').closest('.card').classList.add('editing');updSum();
+  $('fDate').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function endEdit(){editId=0;$('bSave').textContent='💾 Lưu chuyến đi';$('bCancelEdit').classList.add('hide');$('fDate').closest('.card').classList.remove('editing')}
+$('bCancelEdit').onclick=function(){
+  endEdit();$('fTo').value='';$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';setPay('cty');
+  $('fDate').value=isoDate(new Date());$('fFrom').value=set.home||'';$('fRound').checked=!!set.round;$('calcMsg').innerHTML='';updSum();
+};
+$('hList').onclick=function(e){
+  var ed=e.target.closest('.edit');
+  if(ed){var t=trips.filter(function(x){return String(x.id)===ed.dataset.id})[0];if(t)startEdit(t);return}
+  var b=e.target.closest('.del');if(!b)return;
+  if(!confirm('Xóa chuyến đi này?'))return;
+  trips=trips.filter(function(t){return String(t.id)!==b.dataset.id});save(LS_TRIPS,trips);renderList();
+};
+$('bCsv').onclick=function(){
+  var rows=[['Ngày','Đơn của','Ai trả ship','Điểm đi','Điểm đến','Km 1 chiều','Khứ hồi','Tổng km','Cách tính','Tiền xe','Phí chành','Gửi xe/cầu đường','Tổng','Ghi chú']];
+  monthTrips().slice().reverse().forEach(function(t){rows.push([viDate(t.date),t.who||'',payName(t.pay),t.from,t.to,t.km,t.round?'Có':'',t.tkm,t.mode==='aha'?'Ahamove':'Tự chạy',t.ship!=null?t.ship:t.fuel+t.wear,t.chanh,t.other,t.total,t.note])});
+  var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='chi-phi-xe-'+$('hMonth').value+'.csv';document.body.appendChild(a);a.click();a.remove();
+};
+
+/* ---------- Khởi động ---------- */
+$('fDate').value=isoDate(new Date());
+$('fFrom').value=set.home||'';$('fRound').checked=!!set.round;
+setPay('cty');fillMonths();renderList();updSum();
+window.XE={parseText:parseText};
+})();
+</script>
+</body>
+</html>
