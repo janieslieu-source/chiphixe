@@ -50,6 +50,9 @@ input:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--brand)}
 .trip .del{background:none;border:0;color:var(--bad);font-size:13px;padding:2px 0;cursor:pointer}
 .day{font-weight:700;margin:12px 0 2px;color:var(--brand);display:flex;justify-content:space-between}
 .hide{display:none}
+.toRow{margin-top:10px}
+.toHead{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted);margin-bottom:4px}
+.toDel{background:none;border:0;color:var(--bad);font-size:14px;cursor:pointer;padding:2px 4px}
 .fm{position:relative}
 .fm input{padding-right:52px}
 .fm .fmic{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:38px;border:0;border-radius:9px;background:#e8eefc;font-size:18px;cursor:pointer}
@@ -86,7 +89,9 @@ a{color:var(--brand)}
     </div>
     <label>Mỗi km tiếp theo (đ / km)</label>
     <input id="aPk" type="number" inputmode="numeric">
-    <p class="hint">Mặc định theo bảng giá Ahamove (Siêu tốc, xe máy): 2 km đầu 15.709đ · đến 3 km 19.636đ · từ km thứ 3: 5.400đ/km. Giá Ahamove có thể đổi theo giờ cao điểm / mưa – thấy khác thì sửa ở đây. <button type="button" class="btn" id="aReset" style="padding:4px 10px;font-size:13px">Về giá mặc định</button></p>
+    <label>Phí mỗi điểm giao thêm (từ điểm đến thứ 2) (đ)</label>
+    <input id="aSt" type="number" inputmode="numeric">
+    <p class="hint">Mặc định theo bảng giá Ahamove (Siêu tốc, xe máy): 2 km đầu 15.709đ · đến 3 km 19.636đ · từ km thứ 3: 5.400đ/km · mỗi điểm giao thêm tạm tính 5.000đ (Ahamove không công bố – xem giá trong app rồi sửa cho đúng). Giá Ahamove có thể đổi theo giờ cao điểm / mưa – thấy khác thì sửa ở đây. <button type="button" class="btn" id="aReset" style="padding:4px 10px;font-size:13px">Về giá mặc định</button></p>
   </div>
   <p class="hint" style="margin-top:12px"><b>Thông số tự chạy xe</b> (dùng khi chọn “Tự chạy xe”, và để so sánh)</p>
   <label>Loại xe</label>
@@ -131,9 +136,8 @@ a{color:var(--brand)}
   <label>📍 Điểm đi</label>
   <input id="fFrom" placeholder="Địa chỉ điểm đi">
   <div class="found" id="gFrom"></div>
-  <label>🏁 Điểm đến</label>
-  <input id="fTo" placeholder="Địa chỉ điểm đến">
-  <div class="found" id="gTo"></div>
+  <div id="toList"></div>
+  <button type="button" class="btn full" id="bAddTo" style="margin-top:8px">➕ Thêm điểm đến</button>
   <button class="btn pri full" id="bCalc" style="margin-top:12px">🧮 Tính quãng đường &amp; chi phí</button>
   <div id="calcMsg"></div>
 
@@ -168,13 +172,14 @@ a{color:var(--brand)}
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var LS_SET='xe_set',LS_TRIPS='xe_trips';
-var AHA={k1:2,p1:15709,k2:3,p2:19636,pk:5400};
+var AHA={k1:2,p1:15709,k2:3,p2:19636,pk:5400,st:5000};
 var DEF={xm:{fuel:2.5,wear:300},ot:{fuel:8,wear:1500},tai:{fuel:12,wear:2500}};
 
 function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var set=load(LS_SET,{});
 set=Object.assign({mode:'aha',aha:Object.assign({},AHA),type:'xm',fuel:2.5,price:21000,wear:300,home:'',round:false},set);
+if(set.aha.st==null)set.aha.st=AHA.st;
 function ahaPrice(km){var a=set.aha;if(km<=0)return 0;if(km<=a.k1)return a.p1;if(km<=a.k2)return a.p2;return Math.round(a.p2+(km-a.k2)*a.pk)}
 var trips=load(LS_TRIPS,[]);
 
@@ -192,7 +197,7 @@ function fillSet(){
   $('sType').value=set.type;$('sFuel').value=set.fuel;$('sPrice').value=set.price;
   $('sWear').value=set.wear;$('sHome').value=set.home;$('sRound').checked=!!set.round;showPerKm();
 }
-function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none'}
+function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('aSt').value=a.st!=null?a.st:AHA.st;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none'}
 $('sMode').onchange=function(){$('ahaBox').style.display=this.value==='aha'?'':'none'};
 $('aReset').onclick=function(){fillAha(AHA)};
 function showPerKm(){
@@ -203,7 +208,7 @@ $('bSet').onclick=function(){$('cSet').classList.toggle('hide');fillSet()};
 $('sType').onchange=function(){var d=DEF[this.value];$('sFuel').value=d.fuel;$('sWear').value=d.wear;showPerKm()};
 ['sFuel','sPrice','sWear'].forEach(function(id){$(id).oninput=showPerKm});
 $('bSaveSet').onclick=function(){
-  set={mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked};
+  set={mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked};
   save(LS_SET,set);$('cSet').classList.add('hide');
   if(!$('fFrom').value.trim())$('fFrom').value=set.home;
   $('fRound').checked=set.round;updSum();
@@ -252,33 +257,81 @@ var FIELD_FILL={
   fDate:function(t){var r=parseText('ngày '+t.replace(/^\s*ng[aà]y\s*/i,''));if(!r.date)r=parseText(t);if(r.date){$('fDate').value=r.date;return true}},
   fWho:function(t){$('fWho').value=t.replace(/^\s*(đơn (hàng )?của|đơn)\s+/i,'');return true},
   fFrom:function(t){$('fFrom').value=cleanAddr(t);return true},
-  fTo:function(t){$('fTo').value=cleanAddr(t);return true},
+  fTo:function(t,el){
+    var st=splitStops(t);
+    if(st.length>1){var rows=toInputs(),i=rows.indexOf(el),cur=getTos();cur.splice(i<0?0:i,1);var arr=cur.slice(0,i<0?0:i).concat(st,cur.slice(i<0?0:i));setTos(arr)}
+    else el.value=cleanAddr(t);
+    return true},
   fKm:function(t){var v=heardNum(t);if(v!=null){$('fKm').value=v;return true}},
   fChanh:function(t){var v=heardNum(t,true);if(v!=null){$('fChanh').value=v;return true}},
   fOther:function(t){var v=heardNum(t,true);if(v!=null){$('fOther').value=v;return true}},
   fNote:function(t){$('fNote').value=($('fNote').value?$('fNote').value+' ':'')+t;return true}
 };
-function listenField(id,btn){
-  if(!SR){alert('Trình duyệt này không ghi âm trực tiếp được.\nBấm vào ô rồi dùng nút 🎤 trên bàn phím điện thoại.');$(id).focus();return}
+function listenField(id,btn,el){
+  el=el||$(id);
+  if(!SR){alert('Trình duyệt này không ghi âm trực tiếp được.\nBấm vào ô rồi dùng nút 🎤 trên bàn phím điện thoại.');el.focus();return}
   if(fieldRec){fieldRec.stop();return}
   var r=new SR();r.lang='vi-VN';r.interimResults=false;r.continuous=false;fieldRec=r;
   btn.classList.add('on');btn.textContent='⏹️';
   r.onresult=function(e){
     var t=e.results[0][0].transcript.normalize('NFC').trim();
-    if(FIELD_FILL[id](t)){if(id==='fFrom'||id==='fTo')$(id).dispatchEvent(new Event('input'));updSum()}
+    if(FIELD_FILL[id](t,el)){if(id==='fFrom'||id==='fTo')el.dispatchEvent(new Event('input'));updSum()}
     else alert('Chưa nghe rõ: “'+t+'”. Hãy nói lại hoặc gõ tay.');
   };
   r.onerror=function(e){if(e.error==='not-allowed')alert('Chưa cho phép dùng micro.')};
   r.onend=function(){fieldRec=null;btn.classList.remove('on');btn.textContent='🎤'};
   r.start();
 }
-Object.keys(FIELD_FILL).forEach(function(id){
-  var inp=$(id),w=document.createElement('div');w.className='fm';
+function wrapMic(inp,id){
+  var w=document.createElement('div');w.className='fm';
   inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
   var b=document.createElement('button');b.type='button';b.className='fmic';b.textContent='🎤';b.title='Bấm để nói vào ô này';
-  b.onclick=function(){listenField(id,b)};w.appendChild(b);
-});
-window.XE_FILL=function(id,t){FIELD_FILL[id](t);if(id==='fFrom'||id==='fTo')$(id).dispatchEvent(new Event('input'));updSum()};
+  b.onclick=function(){listenField(id,b,inp)};w.appendChild(b);
+}
+Object.keys(FIELD_FILL).forEach(function(id){if(id!=='fTo')wrapMic($(id),id)});
+
+/* ---------- Nhiều điểm đến ---------- */
+var MAX_TO=5;
+function toInputs(){return [].slice.call(document.querySelectorAll('#toList .fTo'))}
+function getTos(){return toInputs().map(function(i){return i.value.trim()}).filter(Boolean)}
+function renumTo(){
+  var rows=document.querySelectorAll('#toList .toRow'),n=rows.length;
+  [].forEach.call(rows,function(r,i){r.querySelector('.toLbl').textContent='🏁 Điểm đến'+(n>1?' '+(i+1):'');r.querySelector('.toDel').style.display=n>1?'':'none'});
+  $('bAddTo').style.display=n>=MAX_TO?'none':'';
+  $('bAddTo').textContent='➕ Thêm điểm đến ('+n+'/'+MAX_TO+')';
+}
+function addTo(v,focus){
+  if(toInputs().length>=MAX_TO)return null;
+  var row=document.createElement('div');row.className='toRow';
+  row.innerHTML='<div class="toHead"><span class="toLbl"></span><button type="button" class="toDel">✖ Bỏ điểm này</button></div>';
+  var inp=document.createElement('input');inp.className='fTo';inp.placeholder='Địa chỉ điểm đến';inp.value=v||'';
+  row.appendChild(inp);wrapMic(inp,'fTo');
+  var g=document.createElement('div');g.className='found gTo';row.appendChild(g);
+  row.querySelector('.toDel').onclick=function(){row.remove();renumTo();markStale();updSum()};
+  inp.addEventListener('input',function(){if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale();updSum()});
+  $('toList').appendChild(row);renumTo();if(focus)inp.focus();return inp;
+}
+function setTos(arr){$('toList').innerHTML='';(arr&&arr.length?arr:['']).slice(0,MAX_TO).forEach(function(v){addTo(v)});renumTo()}
+function clearFound(){[].forEach.call(document.querySelectorAll('.gTo'),function(g){g.textContent=''});$('gFrom').textContent=''}
+var stale=false;
+function markStale(){stale=true;$('bCalc').textContent='🔄 Tính lại quãng đường & chi phí'}
+$('bAddTo').onclick=function(){addTo('',true)};
+var ORD={nhat:1,mot:1,hai:2,ba:3,tu:4,bon:4,nam:5,'1':1,'2':2,'3':3,'4':4,'5':5};
+function splitStops(t){
+  var low=noAcc(t),re=/(?:(?:dia )?diem(?: den| giao)? )?thu (nhat|mot|hai|ba|tu|bon|nam|[1-5])\b\s*(?:la\b)?\s*[:,]?/g,m,pos=[];
+  while((m=re.exec(low)))pos.push([m.index,m.index+m[0].length]);
+  if(!pos.length){ // "... rồi đến ..., sau đó ..."
+    var re2=/[,.]?\s*(?:roi den|roi toi|sau do den|sau do|tiep theo|tiep den)\s+/g;
+    while((m=re2.exec(low)))pos.push([m.index,m.index+m[0].length]);
+    if(!pos.length)return [cleanAddr(t)];
+    var out=[cleanAddr(t.slice(0,pos[0][0]))];
+    pos.forEach(function(p,i){out.push(cleanAddr(t.slice(p[1],i+1<pos.length?pos[i+1][0]:t.length)))});
+    return out.filter(Boolean);
+  }
+  return pos.map(function(p,i){return cleanAddr(t.slice(p[1],i+1<pos.length?pos[i+1][0]:t.length))}).filter(Boolean);
+}
+setTos(['']);
+window.XE_FILL=function(id,t){var el=id==='fTo'?toInputs()[0]:$(id);FIELD_FILL[id](t,el);if(id==='fFrom'||id==='fTo')el.dispatchEvent(new Event('input'));updSum()};
 
 /* ---------- Đọc câu nói ---------- */
 function noAcc(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase()}
@@ -296,7 +349,9 @@ function readMoney(s){ // s đã bỏ dấu
 function cleanAddr(s){
   s=s.replace(/\s+(xẹt|xuyệt|sẹc|trên|gạch)\s+(?=\d)/gi,'/')
      .replace(/(\d)\s*\/\s*(\d)/g,'$1/$2')
-     .replace(/\b(số nhà|số)\s+/i,'');
+     .replace(/\b(số nhà|số)\s+/i,'')
+     .replace(/^\s*(là|ở|tại)\s+/i,'')
+     .replace(/^\s*(\d)((?:\s\d)+)(?=\s+\D)/,function(a,b,c){return b+c.replace(/\s/g,'')});
   // bỏ các câu phụ kiểu "địa chỉ này tôi có thể sửa", "tự tính chi phí"
   var cut=noAcc(s).search(/\b(dia chi nay|toi co the|tu tinh|tinh chi phi|them dong|neu co)\b/);
   if(cut>=0)s=s.slice(0,cut);
@@ -311,7 +366,7 @@ function parseText(txt){
   else if(/hom nay/.test(low))out.date=isoDate(now);
   // Vị trí các từ khóa (chuỗi bỏ dấu cùng độ dài với chuỗi gốc sau normalize NFC)
   var kFrom=/(diem di|diem xuat phat|xuat phat|noi di|di tu)\s*(tu)?\s*[:,]?/,
-      kTo=/(diem den|noi den|diem toi|den dia chi|giao den|giao toi)\s*[:,]?/,
+      kTo=/(diem den|noi den|diem toi|den dia chi|giao den|giao toi|(?:\d+|hai|ba|bon|nam) dia diem|(?:dia )?diem thu (?:nhat|mot))\s*[:,]?/,
       kChanh=/phi chanh|tien chanh|chanh xe|gui chanh/,
       kOther=/gui xe|cau duong|phi cau|tram thu phi|bot/;
   var mF=low.match(kFrom),mT=low.match(kTo);
@@ -320,7 +375,9 @@ function parseText(txt){
   var ends=[];[kChanh,kOther,kPay].forEach(function(r){var g=new RegExp(r.source,'g'),m;while((m=g.exec(low)))ends.push(m.index)});
   function sliceTo(start,others){var e=txt.length;others.forEach(function(i){if(i>start&&i<e)e=i});return txt.slice(start,e)}
   if(mF){var sF=mF.index+mF[0].length;out.from=cleanAddr(sliceTo(sF,ends.concat(mT?[mT.index]:[])))}
-  if(mT){var sT=mT.index+mT[0].length;out.to=cleanAddr(sliceTo(sT,ends.concat(mF&&mF.index>mT.index?[mF.index]:[])))}
+  if(mT){var sT=/thu (nhat|mot)/.test(mT[0])?mT.index:mT.index+mT[0].length,seg=sliceTo(sT,ends.concat(mF&&mF.index>mT.index?[mF.index]:[]));
+    seg=seg.replace(/^\s*[:,]?\s*(\d+|hai|ba|bốn|năm)\s+địa điểm\s*[:,.]?/i,'');
+    out.tos=splitStops(seg);out.to=out.tos[0]}
   var mc=low.match(/(phi chanh|tien chanh|chanh xe|gui chanh)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);
   if(mc)out.chanh=readMoney(mc[2]);
   var mo=low.match(/(gui xe|cau duong|phi cau|tram thu phi|bot)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);
@@ -339,16 +396,16 @@ function doParse(){
   var r=parseText(txt);
   if(r.date)$('fDate').value=r.date;
   if(r.from)$('fFrom').value=r.from;
-  if(r.to)$('fTo').value=r.to;
+  if(r.tos&&r.tos.length)setTos(r.tos);
   if(r.chanh!=null)$('fChanh').value=r.chanh;
   if(r.other!=null)$('fOther').value=r.other;
   if(r.round)$('fRound').checked=true;
   if(r.who)$('fWho').value=r.who;
   if(r.pay)setPay(r.pay);
-  $('fKm').value='';$('gFrom').textContent='';$('gTo').textContent='';
+  $('fKm').value='';clearFound();
   updSum();
   $('editMsg').innerHTML='<div class="msg warn">✏️ Đã điền xong. Chữ ở trên hoặc ô nào bên dưới bị sai thì <b>bấm vào sửa trực tiếp</b> (sửa chữ ở trên thì bấm “Điền” lại). Sửa địa chỉ xong bấm <b>Tính lại</b>.</div>';
-  if($('fFrom').value.trim()&&$('fTo').value.trim())calc();
+  if($('fFrom').value.trim()&&getTos().length)calc();
   $('fDate').scrollIntoView({behavior:'smooth',block:'center'});
 }
 $('bParse').onclick=doParse;
@@ -366,33 +423,58 @@ function variants(a){
   if(noWard!==noHouse)v.push(noWard);
   return v;
 }
+var DISTRICTS=['go vap','binh thanh','phu nhuan','tan binh','tan phu','binh tan','thu duc','binh chanh','hoc mon','cu chi','nha be','can gio','di an','thuan an','bien hoa','thu dau mot'];
+function districtOf(a){
+  var l=noAcc(a),m=l.match(/\bquan\s*(\d{1,2})\b/);if(m)return 'quan '+m[1];
+  for(var i=0;i<DISTRICTS.length;i++)if(l.indexOf(DISTRICTS[i])>=0)return DISTRICTS[i];
+  m=l.match(/\bquan\s+([a-z]+(?:\s[a-z]+)?)/);return m?'quan '+m[1]:'';
+}
 function geocode(addr){
-  var list=variants(addr),i=0;
+  var list=variants(addr),i=0,dist=districtOf(addr),inHCM=!/hà nội|bình dương|đồng nai|long an|tỉnh/i.test(addr),loose=null;
+  function okDist(name){if(!dist)return true;var n=noAcc(name).replace(/district/g,'quan'),m=dist.match(/^quan (\d+)$/);return m?new RegExp('quan\\s*'+m[1]+'\\b').test(n):n.indexOf(dist.replace(/^quan /,''))>=0}
+  function pick(j,q,exact){
+    for(var k=0;k<j.length;k++)if(okDist(j[k].display_name))return {lat:+j[k].lat,lon:+j[k].lon,name:j[k].display_name,exact:exact&&!!dist};
+    if(!loose&&j[0])loose={lat:+j[0].lat,lon:+j[0].lon,name:j[0].display_name,exact:false};
+    return null;
+  }
   function next(){
-    if(i>=list.length)return Promise.reject(new Error('Không tìm thấy địa chỉ'));
-    var q=list[i++];
-    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&accept-language=vi&q='+encodeURIComponent(q))
+    if(i>=list.length)return photon();
+    var q=list[i++],first=i===1;
+    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=vn&accept-language=vi'+(inHCM?'&viewbox=106.35,11.20,107.05,10.35&bounded=1':'')+'&q='+encodeURIComponent(q))
       .then(function(r){return r.json()})
-      .then(function(j){if(j&&j[0])return {lat:+j[0].lat,lon:+j[0].lon,name:j[0].display_name,exact:i===1};return next()});
+      .then(function(j){var g=j&&j.length?pick(j,q,first):null;return g||next()});
+  }
+  function photon(){
+    return fetch('https://photon.komoot.io/api/?limit=5&lat=10.80&lon=106.68&q='+encodeURIComponent(list[0]))
+      .then(function(r){return r.json()})
+      .then(function(j){
+        var fs=(j&&j.features)||[];
+        var arr=fs.map(function(f){var p=f.properties||{};return {lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],display_name:[p.housenumber,p.street||p.name,p.district,p.city,p.state].filter(Boolean).join(', ')}}).filter(function(x){return x.lat>8&&x.lat<24});
+        var g=arr.length?pick(arr,'',false):null;if(g)return g;
+        if(loose)return loose;throw new Error('Không tìm thấy địa chỉ');
+      },function(){if(loose)return loose;throw new Error('Không tìm thấy địa chỉ')});
   }
   return next();
 }
-function route(a,b){
-  return fetch('https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=false')
+function route(pts){
+  return fetch('https://router.project-osrm.org/route/v1/driving/'+pts.map(function(p){return p.lon+','+p.lat}).join(';')+'?overview=false')
     .then(function(r){return r.json()})
     .then(function(j){if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('Không tìm được đường đi');return j.routes[0]});
 }
-function showFound(el,g){el.className='found';el.textContent=(g.exact?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(g.exact?'':' (gần đúng – kiểm tra lại)')}
+function showFound(el,g){el.classList.remove('err');el.textContent=(g.exact?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(g.exact?'':' (gần đúng – kiểm tra lại)')}
 function calc(){
-  var f=$('fFrom').value.trim(),t=$('fTo').value.trim();
-  if(!f||!t){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return}
+  var f=$('fFrom').value.trim(),ins=toInputs().filter(function(i){return i.value.trim()});
+  if(!f||!ins.length){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return}
   $('bCalc').disabled=true;$('bCalc').textContent='⏳ Đang tính…';$('calcMsg').innerHTML='';
-  var ga,gb;
-  geocode(f).then(function(g){ga=g;showFound($('gFrom'),g);return geocode(t)},function(e){$('gFrom').className='found err';$('gFrom').textContent='✖ Không tìm thấy điểm đi';throw e})
-  .then(function(g){gb=g;showFound($('gTo'),g);return route(ga,gb)},function(e){if(ga){$('gTo').className='found err';$('gTo').textContent='✖ Không tìm thấy điểm đến'}throw e})
+  var pts=[],bad=false;
+  function one(addr,el){return geocode(addr).then(function(g){showFound(el,g);return g},function(){el.classList.add('err');el.textContent='✖ Không tìm thấy địa chỉ này – ghi rõ số nhà, tên đường, quận';bad=true;return null})}
+  var chain=one(f,$('gFrom')).then(function(g){pts.push(g)});
+  ins.forEach(function(inp){var g=inp.parentNode.parentNode.querySelector('.gTo');chain=chain.then(function(){return one(inp.value.trim(),g)}).then(function(x){pts.push(x)})});
+  chain.then(function(){if(bad)throw new Error('Có địa chỉ chưa tìm thấy');return route(pts)})
   .then(function(r){
-    var km=Math.round(r.distance/100)/10;$('fKm').value=km;
-    $('calcMsg').innerHTML='<div class="msg ok">Quãng đường khoảng <b>'+km+' km</b>, đi mất khoảng '+Math.round(r.duration/60)+' phút. Sai thì sửa số km bên dưới.</div>';
+    var km=Math.round(r.distance/100)/10;$('fKm').value=km;stale=false;
+    var legs=(r.legs||[]).map(function(l,i){return (i===0?'Điểm đi':'Đ'+i)+' → Đ'+(i+1)+': '+(Math.round(l.distance/100)/10)+' km'}).join(' · ');
+    $('calcMsg').innerHTML='<div class="msg ok">Tổng quãng đường khoảng <b>'+km+' km</b>'+(pts.length>2?' qua '+(pts.length-1)+' điểm':'')+', đi mất khoảng '+Math.round(r.duration/60)+' phút.'+(pts.length>2&&legs?'<br>'+legs:'')+'<br>Sai thì sửa số km bên dưới.</div>';
     updSum();
   })
   .catch(function(e){$('calcMsg').innerHTML='<div class="msg warn">'+esc(e.message||'Lỗi mạng')+'. Hãy sửa lại địa chỉ (ghi rõ tên đường, quận) rồi bấm tính lại, hoặc tự nhập số km.</div>'})
@@ -400,8 +482,8 @@ function calc(){
 }
 $('bCalc').onclick=calc;
 function updMap(){
-  var f=$('fFrom').value.trim(),t=$('fTo').value.trim();
-  $('map').innerHTML=f&&t?'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(f)+'&destination='+encodeURIComponent(t)+'">🗺️ Xem đường trên Google Maps</a>':'';
+  var f=$('fFrom').value.trim(),ts=getTos();
+  $('map').innerHTML=f&&ts.length?'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(f)+'&destination='+encodeURIComponent(ts[ts.length-1])+(ts.length>1?'&waypoints='+encodeURIComponent(ts.slice(0,-1).join('|')):'')+'">🗺️ Xem đường trên Google Maps</a>':'';
 }
 
 /* ---------- Ai trả ship ---------- */
@@ -414,8 +496,9 @@ function payName(v){return v==='khach'?'Khách trả':'Công ty trả'}
 function cur(){
   var km=num($('fKm').value),round=$('fRound').checked,tkm=km*(round?2:1);
   var fuel=tkm*set.fuel/100*set.price,wear=tkm*set.wear,ch=num($('fChanh').value),ot=num($('fOther').value);
-  var aha=round?ahaPrice(km)*2:ahaPrice(km),self=Math.round(fuel+wear),ship=set.mode==='aha'?aha:self;
-  return {date:$('fDate').value,from:$('fFrom').value.trim(),to:$('fTo').value.trim(),km:km,round:round,tkm:Math.round(tkm*10)/10,
+  var tos=getTos(),extra=Math.max(0,tos.length-1),stopFee=extra*(set.aha.st||0);
+  var aha=(round?ahaPrice(km)*2:ahaPrice(km))+stopFee,self=Math.round(fuel+wear),ship=set.mode==='aha'?aha:self;
+  return {date:$('fDate').value,from:$('fFrom').value.trim(),to:tos.join(' → '),tos:tos,stopFee:stopFee,km:km,round:round,tkm:Math.round(tkm*10)/10,
     fuel:Math.round(fuel),wear:Math.round(wear),chanh:ch,other:ot,note:$('fNote').value.trim(),who:$('fWho').value.trim(),pay:pay,mode:set.mode,aha:aha,self:self,ship:ship,total:Math.round(ship+ch+ot)};
 }
 function updSum(){
@@ -424,7 +507,8 @@ function updSum(){
   h+='<div><span>Đơn của</span><b>'+(esc(c.who)||'—')+'</b></div>';
   h+='<div><span>Ship</span><b>'+payName(c.pay)+'</b></div>';
   h+='<div><span>Quãng đường'+(c.round?' (khứ hồi)':'')+'</span><b>'+c.tkm+' km</b></div>';
-  if(c.mode==='aha')h+='<div><span>Cước Ahamove'+(c.round?' (2 chiều)':'')+'</span><b>'+money(c.aha)+'</b></div>';
+  if(c.tos.length>1)h+='<div><span>Số điểm giao</span><b>'+c.tos.length+' điểm</b></div>';
+  if(c.mode==='aha'){h+='<div><span>Cước Ahamove theo km'+(c.round?' (2 chiều)':'')+'</span><b>'+money(c.aha-c.stopFee)+'</b></div>';if(c.stopFee)h+='<div><span>Phí '+(c.tos.length-1)+' điểm giao thêm</span><b>'+money(c.stopFee)+'</b></div>'}
   else{h+='<div><span>Tiền xăng</span><b>'+money(c.fuel)+'</b></div>';if(set.wear)h+='<div><span>Hao mòn xe</span><b>'+money(c.wear)+'</b></div>'}
   if(c.chanh)h+='<div><span>Phí chành</span><b>'+money(c.chanh)+'</b></div>';
   if(c.other)h+='<div><span>Gửi xe, cầu đường</span><b>'+money(c.other)+'</b></div>';
@@ -432,21 +516,22 @@ function updSum(){
   h+='<div class="hint" style="display:block">'+(c.pay==='khach'?'→ Khách trả: thu của khách '+money(c.total):'→ Công ty trả: tính vào chi phí công ty '+money(c.total))+(c.km?'<br>So sánh: '+(c.mode==='aha'?'tự chạy xe ≈ '+money(c.self):'gọi Ahamove ≈ '+money(c.aha)):'')+'</div>';
   $('sum').innerHTML=h;updMap();
 }
-['fFrom','fTo'].forEach(function(id){$(id).addEventListener('input',function(){
-  var g=$(id==='fFrom'?'gFrom':'gTo');if(g.textContent){g.className='found err';g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}
-  $('bCalc').textContent='🔄 Tính lại quãng đường & chi phí';})});
-['fKm','fChanh','fOther','fRound','fFrom','fTo'].forEach(function(id){$(id).addEventListener('input',updSum);$(id).addEventListener('change',updSum)});
+$('fKm').addEventListener('input',function(){stale=false});
+$('fFrom').addEventListener('input',function(){
+  var g=$('gFrom');if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale()});
+['fKm','fChanh','fOther','fRound','fFrom'].forEach(function(id){$(id).addEventListener('input',updSum);$(id).addEventListener('change',updSum)});
 
 /* ---------- Lưu & sổ chuyến ---------- */
 $('bSave').onclick=function(){
   var c=cur();
   if(!c.date){alert('Chưa chọn ngày');return}
-  if(!c.from||!c.to){alert('Chưa có điểm đi / điểm đến');return}
+  if(!c.from||!c.tos.length){alert('Chưa có điểm đi / điểm đến');return}
+  if(stale&&c.km&&!confirm('Địa chỉ đã thay đổi nhưng chưa bấm “Tính lại”, số km có thể chưa đúng.\nVẫn lưu?'))return;
   if(!c.km&&!c.chanh&&!c.other){alert('Chưa có số km. Bấm "Tính quãng đường" hoặc tự nhập số km.');return}
   if(editId){c.id=editId;trips=trips.map(function(t){return t.id===editId?c:t})}else{c.id=Date.now();trips.push(c)}
-  save(LS_TRIPS,trips);var wasEdit=!!editId;endEdit();
-  $('fTo').value='';$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';$('voice').value='';setPay('cty');
-  $('gTo').textContent='';$('calcMsg').innerHTML='<div class="msg ok">✔ '+(wasEdit?'Đã lưu thay đổi.':'Đã lưu chuyến đi.')+'</div>';$('editMsg').innerHTML='';
+  save(LS_TRIPS,trips);var wasEdit=!!editId;endEdit();stale=false;
+  setTos(['']);$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';$('voice').value='';setPay('cty');
+  clearFound();$('calcMsg').innerHTML='<div class="msg ok">✔ '+(wasEdit?'Đã lưu thay đổi.':'Đã lưu chuyến đi.')+'</div>';$('editMsg').innerHTML='';
   $('fFrom').value=set.home||c.from;$('fRound').checked=!!set.round;
   updSum();fillMonths(c.date.slice(0,7));renderList();
 };
@@ -461,7 +546,7 @@ function renderList(){
   var byDay={};list.forEach(function(t){byDay[t.date]=(byDay[t.date]||0)+t.total;tot+=t.total;km+=t.tkm;ch+=t.chanh;if(t.pay==='khach')kh+=t.total;else cty+=t.total});
   list.forEach(function(t){
     if(t.date!==lastDay){lastDay=t.date;h+='<div class="day"><span>📅 '+viDate(t.date)+'</span><span>'+money(byDay[t.date])+'</span></div>'}
-    h+='<div class="trip"><div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+'<span class="tag '+(t.pay==='khach'?'khach':'cty')+'">'+payName(t.pay)+'</span><br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+'</span></span><span>'+money(t.total)+'</span></div>'+
+    h+='<div class="trip"><div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+'<span class="tag '+(t.pay==='khach'?'khach':'cty')+'">'+payName(t.pay)+'</span><br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+((t.tos&&t.tos.length>1)?' <b>('+t.tos.length+' điểm)</b>':'')+'</span></span><span>'+money(t.total)+'</span></div>'+
       '<div class="t2">'+t.tkm+' km'+(t.round?' (khứ hồi)':'')+(t.mode==='aha'?' · cước Ahamove '+money(t.ship):' · xăng '+money(t.fuel)+(t.wear?' · hao mòn '+money(t.wear):''))+(t.chanh?' · chành '+money(t.chanh):'')+(t.other?' · khác '+money(t.other):'')+(t.note?' · '+esc(t.note):'')+'</div>'+
       '<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
   });
@@ -472,9 +557,9 @@ $('hMonth').onchange=renderList;
 var editId=0;
 function startEdit(t){
   editId=t.id;
-  $('fDate').value=t.date;$('fWho').value=t.who||'';setPay(t.pay||'cty');$('fFrom').value=t.from;$('fTo').value=t.to;
+  $('fDate').value=t.date;$('fWho').value=t.who||'';setPay(t.pay||'cty');$('fFrom').value=t.from;setTos(t.tos||[t.to]);
   $('fKm').value=t.km||'';$('fRound').checked=!!t.round;$('fChanh').value=t.chanh||'';$('fOther').value=t.other||'';$('fNote').value=t.note||'';
-  $('gFrom').textContent='';$('gTo').textContent='';$('bCalc').textContent='🧮 Tính quãng đường & chi phí';
+  clearFound();$('bCalc').textContent='🧮 Tính quãng đường & chi phí';
   $('calcMsg').innerHTML='<div class="msg warn">✏️ Đang sửa chuyến ngày '+viDate(t.date)+'. Sửa xong bấm “Lưu thay đổi”.</div>';
   $('bSave').textContent='💾 Lưu thay đổi';$('bCancelEdit').classList.remove('hide');
   $('fDate').closest('.card').classList.add('editing');updSum();
@@ -482,7 +567,7 @@ function startEdit(t){
 }
 function endEdit(){editId=0;$('bSave').textContent='💾 Lưu chuyến đi';$('bCancelEdit').classList.add('hide');$('fDate').closest('.card').classList.remove('editing')}
 $('bCancelEdit').onclick=function(){
-  endEdit();$('fTo').value='';$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';setPay('cty');
+  endEdit();setTos(['']);$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';setPay('cty');
   $('fDate').value=isoDate(new Date());$('fFrom').value=set.home||'';$('fRound').checked=!!set.round;$('calcMsg').innerHTML='';updSum();
 };
 $('hList').onclick=function(e){
