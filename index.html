@@ -108,6 +108,14 @@ a{color:var(--brand)}
   <input id="sWear" type="number" inputmode="numeric">
   <label>Điểm đi mặc định</label>
   <input id="sHome" placeholder="VD: 525/9/55 Quang Trung, Phường 10, Gò Vấp">
+  <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:6px">
+    <p class="hint" style="margin:6px 0 0"><b>🗺️ Tính km bằng Google Maps</b> – số km giống hệt app Google Maps. Cần “mã Google Maps” (API key), mỗi điện thoại nhập 1 lần, chỉ lưu trên máy này.</p>
+    <label>Mã Google Maps (API key)</label>
+    <input id="sGkey" placeholder="Dán mã bắt đầu bằng AIza…" autocomplete="off" spellcheck="false">
+    <label>Đi bằng</label>
+    <select id="sGveh"><option value="TWO_WHEELER">Xe máy (đường xe máy)</option><option value="DRIVE">Ô tô / xe tải</option></select>
+    <p class="hint">Chưa có mã thì app dùng bản đồ miễn phí (kém chính xác hơn).</p>
+  </div>
   <label class="chk"><input type="checkbox" id="sRound"> Mặc định tính cả chiều về (khứ hồi)</label>
   <p class="hint" id="sPerKm"></p>
   <button class="btn pri full" id="bSaveSet">Lưu cài đặt</button>
@@ -195,7 +203,7 @@ function perKm(){return set.fuel/100*set.price+set.wear}
 function fillSet(){
   $('sMode').value=set.mode;fillAha(set.aha);
   $('sType').value=set.type;$('sFuel').value=set.fuel;$('sPrice').value=set.price;
-  $('sWear').value=set.wear;$('sHome').value=set.home;$('sRound').checked=!!set.round;showPerKm();
+  $('sWear').value=set.wear;$('sHome').value=set.home;$('sGkey').value=set.gkey||'';$('sGveh').value=set.gveh||'TWO_WHEELER';$('sRound').checked=!!set.round;showPerKm();
 }
 function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('aSt').value=a.st!=null?a.st:AHA.st;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none'}
 $('sMode').onchange=function(){$('ahaBox').style.display=this.value==='aha'?'':'none'};
@@ -208,7 +216,7 @@ $('bSet').onclick=function(){$('cSet').classList.toggle('hide');fillSet()};
 $('sType').onchange=function(){var d=DEF[this.value];$('sFuel').value=d.fuel;$('sWear').value=d.wear;showPerKm()};
 ['sFuel','sPrice','sWear'].forEach(function(id){$(id).oninput=showPerKm});
 $('bSaveSet').onclick=function(){
-  set={mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked};
+  set={mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value};
   save(LS_SET,set);$('cSet').classList.add('hide');
   if(!$('fFrom').value.trim())$('fFrom').value=set.home;
   $('fRound').checked=set.round;updSum();
@@ -485,22 +493,77 @@ function route(pts){
       return {distance:tot,duration:tot/25000*3600,legs:legs,est:true};
     });
 }
-function showFound(el,g){el.classList.remove('err');el.textContent=(g.exact?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(g.exact?'':' (gần đúng – kiểm tra lại)')}
+function showFound(el,g,addr){
+  el.classList.remove('err');
+  var hn=(addr||'').match(/^\s*(\d+[\w\/-]*)/),noHouse=hn&&g.name.indexOf(hn[1].split('/')[0])<0;
+  el.textContent=(g.exact&&!noHouse?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(noHouse?' – bản đồ miễn phí chỉ tìm tới tên đường, chưa tới số nhà nên km có thể lệch':(g.exact?'':' (gần đúng)'));
+}
+function gAddr(a){
+  var s=a.replace(/\bp\.?\s*(\d+)/gi,'Phường $1').replace(/\bq\.?\s*(\d+)/gi,'Quận $1').replace(/\bql\s*/gi,'Quốc lộ ');
+  if(!/hồ chí minh|hcm|sài gòn|hà nội|bình dương|đồng nai|long an|tỉnh|thành phố|tp\b|việt nam/i.test(s))s+=', Hồ Chí Minh';
+  return s+', Việt Nam';
+}
+function googleRoute(f,tos,mode){
+  var body={origin:{address:gAddr(f)},destination:{address:gAddr(tos[tos.length-1])},
+    intermediates:tos.slice(0,-1).map(function(a){return {address:gAddr(a)}}),
+    travelMode:mode,languageCode:'vi',regionCode:'VN',units:'METRIC'};
+  var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctl)ctl.abort()},15000);
+  return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',signal:ctl?ctl.signal:undefined,
+    headers:{'Content-Type':'application/json','X-Goog-Api-Key':set.gkey,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration,routes.legs.distanceMeters,routes.legs.duration'},
+    body:JSON.stringify(body)})
+  .then(function(r){return r.json().then(function(j){clearTimeout(t);
+    if(!r.ok||j.error){var e=new Error((j.error&&j.error.message)||('Lỗi '+r.status));e.status=j.error&&j.error.status;throw e}
+    if(!j.routes||!j.routes[0])throw new Error('Google Maps không tìm được đường giữa các địa chỉ này');
+    var ro=j.routes[0];return {distance:ro.distanceMeters||0,duration:parseInt(ro.duration)||0,legs:(ro.legs||[]).map(function(l){return {distance:l.distanceMeters||0}}),google:true,mode:mode};
+  })},function(e){clearTimeout(t);throw new Error(e.name==='AbortError'?'Google Maps trả lời quá chậm':'Không kết nối được Google Maps')});
+}
+function gErrText(e){
+  var m=String(e.message||'');
+  if(/API key not valid|API_KEY_INVALID/i.test(m))return 'Mã Google Maps không đúng – kiểm tra lại trong ⚙️ Cài đặt.';
+  if(/not been used|disabled|SERVICE_DISABLED/i.test(m))return 'Chưa bật “Routes API” cho mã Google Maps.';
+  if(/billing/i.test(m))return 'Tài khoản Google Cloud chưa gắn thẻ thanh toán (billing).';
+  if(/referer|referrer|blocked/i.test(m))return 'Mã Google Maps đang chặn trang này – thêm janieslieu-source.github.io vào mục giới hạn trang web.';
+  return m;
+}
+function calcGoogle(){
+  var f=$('fFrom').value.trim(),tos=getTos(),btn=$('bCalc');
+  btn.disabled=true;btn.textContent='⏳ Đang hỏi Google Maps…';$('calcMsg').innerHTML='';
+  var mode=set.gveh||'TWO_WHEELER';
+  return googleRoute(f,tos,mode).catch(function(e){
+    if(mode==='TWO_WHEELER'&&!/key|billing|referer|referrer|disabled|not been used|kết nối|chậm/i.test(e.message))return googleRoute(f,tos,'DRIVE');
+    throw e;
+  }).then(function(r){
+    var km=Math.round(r.distance/100)/10;$('fKm').value=km;stale=false;
+    $('gFrom').className='found';$('gFrom').textContent='✔ Google Maps đã tìm thấy';
+    [].forEach.call(document.querySelectorAll('.gTo'),function(g){var inp=g.parentNode.querySelector('.fTo');if(inp&&inp.value.trim()){g.className='found gTo';g.textContent='✔ Google Maps đã tìm thấy'}});
+    var legs=r.legs.map(function(l,i){return (i===0?'Điểm đi':'Đ'+i)+' → Đ'+(i+1)+': '+(Math.round(l.distance/100)/10)+' km'}).join(' · ');
+    $('calcMsg').innerHTML='<div class="msg ok">🗺️ Theo <b>Google Maps</b> ('+(r.mode==='TWO_WHEELER'?'đường xe máy':'đường ô tô')+'): <b>'+km+' km</b>'+(tos.length>1?' qua '+tos.length+' điểm':'')+', khoảng '+Math.round(r.duration/60)+' phút.'+(tos.length>1?'<br>'+legs:'')+'</div>';
+    updSum();
+  }).catch(function(e){
+    $('calcMsg').innerHTML='<div class="msg warn">Google Maps chưa tính được: '+esc(gErrText(e))+'<br>Đang tính tạm bằng bản đồ miễn phí…</div>';
+    var keep=$('calcMsg').innerHTML;
+    return calcFree().then(function(){$('calcMsg').innerHTML=keep.replace('Đang tính tạm bằng bản đồ miễn phí…','Dưới đây là số km tính tạm bằng bản đồ miễn phí:')+$('calcMsg').innerHTML.replace(keep,'')});
+  }).then(function(){btn.disabled=false;btn.textContent='🧮 Tính quãng đường & chi phí';updMap()});
+}
 function calc(){
+  if(set.gkey){var f0=$('fFrom').value.trim();if(!f0||!getTos().length){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return}return calcGoogle()}
+  $('calcMsg').innerHTML='';return calcFree();
+}
+function calcFree(){
   var f=$('fFrom').value.trim(),ins=toInputs().filter(function(i){return i.value.trim()});
-  if(!f||!ins.length){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return}
-  $('bCalc').disabled=true;$('bCalc').textContent='⏳ Đang tính…';$('calcMsg').innerHTML='';
+  if(!f||!ins.length){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return Promise.resolve()}
+  $('bCalc').disabled=true;$('bCalc').textContent='⏳ Đang tính…';var prevMsg=$('calcMsg').innerHTML;$('calcMsg').innerHTML=prevMsg;
   var pts=[],bad=false;
-  function one(addr,el){return geocode(addr).then(function(g){showFound(el,g);return g},function(){el.classList.add('err');el.textContent='✖ Không tìm thấy địa chỉ này – ghi rõ số nhà, tên đường, quận';bad=true;return null})}
+  function one(addr,el){return geocode(addr).then(function(g){showFound(el,g,addr);return g},function(){el.classList.add('err');el.textContent='✖ Không tìm thấy địa chỉ này – ghi rõ số nhà, tên đường, quận';bad=true;return null})}
   var btn=$('bCalc'),safety=setTimeout(function(){btn.disabled=false;btn.textContent='🧮 Tính quãng đường & chi phí'},90000);
   btn.textContent='⏳ Đang tìm điểm đi…';
   var chain=one(f,$('gFrom')).then(function(g){pts.push(g)});
   ins.forEach(function(inp,k){var g=inp.parentNode.parentNode.querySelector('.gTo');chain=chain.then(function(){btn.textContent='⏳ Đang tìm điểm đến '+(ins.length>1?(k+1)+'/'+ins.length:'')+'…';return one(inp.value.trim(),g)}).then(function(x){pts.push(x)})});
-  chain.then(function(){if(bad)throw new Error('Có địa chỉ chưa tìm thấy');btn.textContent='⏳ Đang tính đường đi…';return route(pts)})
+  return chain.then(function(){if(bad)throw new Error('Có địa chỉ chưa tìm thấy');btn.textContent='⏳ Đang tính đường đi…';return route(pts)})
   .then(function(r){
     var km=Math.round(r.distance/100)/10;$('fKm').value=km;stale=false;
     var legs=(r.legs||[]).map(function(l,i){return (i===0?'Điểm đi':'Đ'+i)+' → Đ'+(i+1)+': '+(Math.round(l.distance/100)/10)+' km'}).join(' · ');
-    $('calcMsg').innerHTML='<div class="msg ok">Tổng quãng đường khoảng <b>'+km+' km</b>'+(pts.length>2?' qua '+(pts.length-1)+' điểm':'')+', đi mất khoảng '+Math.round(r.duration/60)+' phút.'+(pts.length>2&&legs?'<br>'+legs:'')+(r.est?'<br>⚠️ Máy chủ bản đồ đang lỗi nên đây là số km <b>ước tính</b> – nên kiểm tra lại bằng Google Maps.':'')+'<br>Sai thì sửa số km bên dưới.</div>';
+    $('calcMsg').innerHTML='<div class="msg ok">Tổng quãng đường khoảng <b>'+km+' km</b>'+(pts.length>2?' qua '+(pts.length-1)+' điểm':'')+', đi mất khoảng '+Math.round(r.duration/60)+' phút.'+(pts.length>2&&legs?'<br>'+legs:'')+(r.est?'<br>⚠️ Máy chủ bản đồ đang lỗi nên đây là số km <b>ước tính</b>. Muốn chính xác, nhập mã Google Maps trong ⚙️ Cài đặt.':'')+'<br>Sai thì sửa số km bên dưới.</div>';
     updSum();
   })
   .catch(function(e){$('calcMsg').innerHTML='<div class="msg warn">'+esc(e.message||'Lỗi mạng')+'. Hãy sửa lại địa chỉ (ghi rõ tên đường, quận) rồi bấm tính lại, hoặc tự nhập số km.</div>'})
