@@ -75,8 +75,8 @@ a{color:var(--brand)}
   <h2>⚙️ Cài đặt cách tính</h2>
   <label>Cách tính tiền xe</label>
   <select id="sMode">
-    <option value="km">Theo đơn giá mỗi km (ước tính)</option>
     <option value="aha">Theo giá Ahamove – xe máy Siêu tốc</option>
+    <option value="km">Theo đơn giá mỗi km (ước tính)</option>
     <option value="xang">Tự chạy xe – tính tiền xăng + hao mòn</option>
   </select>
   <div id="kmBox">
@@ -192,8 +192,8 @@ var DEF={xm:{fuel:2.5,wear:300},ot:{fuel:8,wear:1500},tai:{fuel:12,wear:2500}};
 function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var set=load(LS_SET,{});
-if(!set.ver){set.ver=2;set.mode='km'}
-set=Object.assign({ver:2,kmp:2500,mode:'km',aha:Object.assign({},AHA),type:'xm',fuel:2.5,price:21000,wear:300,home:'',round:false},set);
+if(!set.ver||set.ver<3){set.ver=3;set.mode='aha'}
+set=Object.assign({ver:3,kmp:2500,mode:'aha',aha:Object.assign({},AHA),type:'xm',fuel:2.5,price:21000,wear:300,home:'',round:false},set);
 if(set.aha.st==null)set.aha.st=AHA.st;
 if(set.kmp==null)set.kmp=2500;
 function ahaPrice(km){var a=set.aha;if(km<=0)return 0;if(km<=a.k1)return a.p1;if(km<=a.k2)return a.p2;return Math.round(a.p2+(km-a.k2)*a.pk)}
@@ -224,7 +224,7 @@ $('bSet').onclick=function(){$('cSet').classList.toggle('hide');fillSet()};
 $('sType').onchange=function(){var d=DEF[this.value];$('sFuel').value=d.fuel;$('sWear').value=d.wear;showPerKm()};
 ['sFuel','sPrice','sWear'].forEach(function(id){$(id).oninput=showPerKm});
 $('bSaveSet').onclick=function(){
-  set={ver:2,kmp:num($('sKmP').value),mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value};
+  set={ver:3,kmp:num($('sKmP').value),mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value};
   save(LS_SET,set);$('cSet').classList.add('hide');
   if(!$('fFrom').value.trim())$('fFrom').value=set.home;
   $('fRound').checked=set.round;updSum();
