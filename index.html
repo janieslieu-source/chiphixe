@@ -75,9 +75,15 @@ a{color:var(--brand)}
   <h2>⚙️ Cài đặt cách tính</h2>
   <label>Cách tính tiền xe</label>
   <select id="sMode">
+    <option value="km">Theo đơn giá mỗi km (ước tính)</option>
     <option value="aha">Theo giá Ahamove – xe máy Siêu tốc</option>
     <option value="xang">Tự chạy xe – tính tiền xăng + hao mòn</option>
   </select>
+  <div id="kmBox">
+    <label>Đơn giá mỗi km (đ / km)</label>
+    <input id="sKmP" type="number" inputmode="numeric">
+    <p class="hint">Tiền xe = số km × đơn giá (khứ hồi thì × 2 chiều).</p>
+  </div>
   <div id="ahaBox">
     <div class="row">
       <div><label>Mở cửa: số km đầu</label><input id="aK1" type="number" inputmode="decimal" step="0.1"></div>
@@ -186,8 +192,10 @@ var DEF={xm:{fuel:2.5,wear:300},ot:{fuel:8,wear:1500},tai:{fuel:12,wear:2500}};
 function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var set=load(LS_SET,{});
-set=Object.assign({mode:'aha',aha:Object.assign({},AHA),type:'xm',fuel:2.5,price:21000,wear:300,home:'',round:false},set);
+if(!set.ver){set.ver=2;set.mode='km'}
+set=Object.assign({ver:2,kmp:2500,mode:'km',aha:Object.assign({},AHA),type:'xm',fuel:2.5,price:21000,wear:300,home:'',round:false},set);
 if(set.aha.st==null)set.aha.st=AHA.st;
+if(set.kmp==null)set.kmp=2500;
 function ahaPrice(km){var a=set.aha;if(km<=0)return 0;if(km<=a.k1)return a.p1;if(km<=a.k2)return a.p2;return Math.round(a.p2+(km-a.k2)*a.pk)}
 var trips=load(LS_TRIPS,[]);
 
@@ -201,12 +209,12 @@ function perKm(){return set.fuel/100*set.price+set.wear}
 
 /* ---------- Cài đặt ---------- */
 function fillSet(){
-  $('sMode').value=set.mode;fillAha(set.aha);
+  $('sMode').value=set.mode;$('sKmP').value=set.kmp;fillAha(set.aha);
   $('sType').value=set.type;$('sFuel').value=set.fuel;$('sPrice').value=set.price;
   $('sWear').value=set.wear;$('sHome').value=set.home;$('sGkey').value=set.gkey||'';$('sGveh').value=set.gveh||'TWO_WHEELER';$('sRound').checked=!!set.round;showPerKm();
 }
-function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('aSt').value=a.st!=null?a.st:AHA.st;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none'}
-$('sMode').onchange=function(){$('ahaBox').style.display=this.value==='aha'?'':'none'};
+function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('aSt').value=a.st!=null?a.st:AHA.st;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none';$('kmBox').style.display=$('sMode').value==='km'?'':'none'}
+$('sMode').onchange=function(){$('ahaBox').style.display=this.value==='aha'?'':'none';$('kmBox').style.display=this.value==='km'?'':'none'};
 $('aReset').onclick=function(){fillAha(AHA)};
 function showPerKm(){
   var f=num($('sFuel').value),p=num($('sPrice').value),w=num($('sWear').value);
@@ -216,7 +224,7 @@ $('bSet').onclick=function(){$('cSet').classList.toggle('hide');fillSet()};
 $('sType').onchange=function(){var d=DEF[this.value];$('sFuel').value=d.fuel;$('sWear').value=d.wear;showPerKm()};
 ['sFuel','sPrice','sWear'].forEach(function(id){$(id).oninput=showPerKm});
 $('bSaveSet').onclick=function(){
-  set={mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value};
+  set={ver:2,kmp:num($('sKmP').value),mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value};
   save(LS_SET,set);$('cSet').classList.add('hide');
   if(!$('fFrom').value.trim())$('fFrom').value=set.home;
   $('fRound').checked=set.round;updSum();
@@ -588,9 +596,9 @@ function cur(){
   var km=num($('fKm').value),round=$('fRound').checked,tkm=km*(round?2:1);
   var fuel=tkm*set.fuel/100*set.price,wear=tkm*set.wear,ch=num($('fChanh').value),ot=num($('fOther').value);
   var tos=getTos(),extra=Math.max(0,tos.length-1),stopFee=extra*(set.aha.st||0);
-  var aha=(round?ahaPrice(km)*2:ahaPrice(km))+stopFee,self=Math.round(fuel+wear),ship=set.mode==='aha'?aha:self;
+  var aha=(round?ahaPrice(km)*2:ahaPrice(km))+stopFee,self=Math.round(fuel+wear),kmc=Math.round(tkm*(set.kmp||0)),ship=set.mode==='aha'?aha:set.mode==='km'?kmc:self;
   return {date:$('fDate').value,from:$('fFrom').value.trim(),to:tos.join(' → '),tos:tos,stopFee:stopFee,km:km,round:round,tkm:Math.round(tkm*10)/10,
-    fuel:Math.round(fuel),wear:Math.round(wear),chanh:ch,other:ot,note:$('fNote').value.trim(),who:$('fWho').value.trim(),pay:pay,mode:set.mode,aha:aha,self:self,ship:ship,total:Math.round(ship+ch+ot)};
+    fuel:Math.round(fuel),wear:Math.round(wear),chanh:ch,other:ot,note:$('fNote').value.trim(),who:$('fWho').value.trim(),pay:pay,mode:set.mode,aha:aha,self:self,kmc:kmc,kmp:set.kmp,ship:ship,total:Math.round(ship+ch+ot)};
 }
 function updSum(){
   var c=cur(),h='';
@@ -599,7 +607,8 @@ function updSum(){
   h+='<div><span>Ship</span><b>'+payName(c.pay)+'</b></div>';
   h+='<div><span>Quãng đường'+(c.round?' (khứ hồi)':'')+'</span><b>'+c.tkm+' km</b></div>';
   if(c.tos.length>1)h+='<div><span>Số điểm giao</span><b>'+c.tos.length+' điểm</b></div>';
-  if(c.mode==='aha'){h+='<div><span>Cước Ahamove theo km'+(c.round?' (2 chiều)':'')+'</span><b>'+money(c.aha-c.stopFee)+'</b></div>';if(c.stopFee)h+='<div><span>Phí '+(c.tos.length-1)+' điểm giao thêm</span><b>'+money(c.stopFee)+'</b></div>'}
+  if(c.mode==='km')h+='<div><span>Tiền xe ('+c.tkm+' km × '+money(c.kmp)+')</span><b>'+money(c.kmc)+'</b></div>';
+  else if(c.mode==='aha'){h+='<div><span>Cước Ahamove theo km'+(c.round?' (2 chiều)':'')+'</span><b>'+money(c.aha-c.stopFee)+'</b></div>';if(c.stopFee)h+='<div><span>Phí '+(c.tos.length-1)+' điểm giao thêm</span><b>'+money(c.stopFee)+'</b></div>'}
   else{h+='<div><span>Tiền xăng</span><b>'+money(c.fuel)+'</b></div>';if(set.wear)h+='<div><span>Hao mòn xe</span><b>'+money(c.wear)+'</b></div>'}
   if(c.chanh)h+='<div><span>Phí chành</span><b>'+money(c.chanh)+'</b></div>';
   if(c.other)h+='<div><span>Gửi xe, cầu đường</span><b>'+money(c.other)+'</b></div>';
@@ -638,7 +647,7 @@ function renderList(){
   list.forEach(function(t){
     if(t.date!==lastDay){lastDay=t.date;h+='<div class="day"><span>📅 '+viDate(t.date)+'</span><span>'+money(byDay[t.date])+'</span></div>'}
     h+='<div class="trip"><div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+'<span class="tag '+(t.pay==='khach'?'khach':'cty')+'">'+payName(t.pay)+'</span><br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+((t.tos&&t.tos.length>1)?' <b>('+t.tos.length+' điểm)</b>':'')+'</span></span><span>'+money(t.total)+'</span></div>'+
-      '<div class="t2">'+t.tkm+' km'+(t.round?' (khứ hồi)':'')+(t.mode==='aha'?' · cước Ahamove '+money(t.ship):' · xăng '+money(t.fuel)+(t.wear?' · hao mòn '+money(t.wear):''))+(t.chanh?' · chành '+money(t.chanh):'')+(t.other?' · khác '+money(t.other):'')+(t.note?' · '+esc(t.note):'')+'</div>'+
+      '<div class="t2">'+t.tkm+' km'+(t.round?' (khứ hồi)':'')+(t.mode==='km'?' · tiền xe '+money(t.ship)+(t.kmp?' ('+money(t.kmp)+'/km)':''):t.mode==='aha'?' · cước Ahamove '+money(t.ship):' · xăng '+money(t.fuel)+(t.wear?' · hao mòn '+money(t.wear):''))+(t.chanh?' · chành '+money(t.chanh):'')+(t.other?' · khác '+money(t.other):'')+(t.note?' · '+esc(t.note):'')+'</div>'+
       '<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
   });
   $('hList').innerHTML=h||'<p class="hint">Chưa có chuyến nào trong tháng này.</p>';
@@ -670,7 +679,7 @@ $('hList').onclick=function(e){
 };
 $('bCsv').onclick=function(){
   var rows=[['Ngày','Đơn của','Ai trả ship','Điểm đi','Điểm đến','Km 1 chiều','Khứ hồi','Tổng km','Cách tính','Tiền xe','Phí chành','Gửi xe/cầu đường','Tổng','Ghi chú']];
-  monthTrips().slice().reverse().forEach(function(t){rows.push([viDate(t.date),t.who||'',payName(t.pay),t.from,t.to,t.km,t.round?'Có':'',t.tkm,t.mode==='aha'?'Ahamove':'Tự chạy',t.ship!=null?t.ship:t.fuel+t.wear,t.chanh,t.other,t.total,t.note])});
+  monthTrips().slice().reverse().forEach(function(t){rows.push([viDate(t.date),t.who||'',payName(t.pay),t.from,t.to,t.km,t.round?'Có':'',t.tkm,t.mode==='km'?'Theo km '+(t.kmp||''):t.mode==='aha'?'Ahamove':'Tự chạy',t.ship!=null?t.ship:t.fuel+t.wear,t.chanh,t.other,t.total,t.note])});
   var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   a.download='chi-phi-xe-'+$('hMonth').value+'.csv';document.body.appendChild(a);a.click();a.remove();
