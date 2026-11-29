@@ -423,6 +423,19 @@ function variants(a){
   if(noWard!==noHouse)v.push(noWard);
   return v;
 }
+function tfetch(url,ms){
+  ms=ms||10000;var ctl=window.AbortController?new AbortController():null;
+  return new Promise(function(res,rej){
+    var t=setTimeout(function(){if(ctl)ctl.abort();rej(new Error('Mạng chậm, quá thời gian chờ'))},ms);
+    fetch(url,ctl?{signal:ctl.signal}:undefined).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('Máy chủ bản đồ báo lỗi '+r.status);return r.json()}).then(res,function(e){clearTimeout(t);rej(e)});
+  });
+}
+var lastNom=0;
+function nomFetch(url){ // Nominatim chỉ cho 1 lần/giây
+  var wait=Math.max(0,lastNom+1100-Date.now());lastNom=Date.now()+wait;
+  return new Promise(function(res){setTimeout(res,wait)}).then(function(){return tfetch(url,10000)});
+}
+var geoCache=load('xe_geo',{});
 var DISTRICTS=['go vap','binh thanh','phu nhuan','tan binh','tan phu','binh tan','thu duc','binh chanh','hoc mon','cu chi','nha be','can gio','di an','thuan an','bien hoa','thu dau mot'];
 function districtOf(a){
   var l=noAcc(a),m=l.match(/\bquan\s*(\d{1,2})\b/);if(m)return 'quan '+m[1];
@@ -430,6 +443,11 @@ function districtOf(a){
   m=l.match(/\bquan\s+([a-z]+(?:\s[a-z]+)?)/);return m?'quan '+m[1]:'';
 }
 function geocode(addr){
+  var ck=noAcc(addr).replace(/\s+/g,' ').trim();
+  if(geoCache[ck])return Promise.resolve(geoCache[ck]);
+  return geocode0(addr).then(function(g){if(g.exact){geoCache[ck]=g;var ks=Object.keys(geoCache);if(ks.length>300)delete geoCache[ks[0]];save('xe_geo',geoCache)}return g});
+}
+function geocode0(addr){
   var list=variants(addr),i=0,dist=districtOf(addr),inHCM=!/hà nội|bình dương|đồng nai|long an|tỉnh/i.test(addr),loose=null;
   function okDist(name){if(!dist)return true;var n=noAcc(name).replace(/district/g,'quan'),m=dist.match(/^quan (\d+)$/);return m?new RegExp('quan\\s*'+m[1]+'\\b').test(n):n.indexOf(dist.replace(/^quan /,''))>=0}
   function pick(j,q,exact){
@@ -440,13 +458,11 @@ function geocode(addr){
   function next(){
     if(i>=list.length)return photon();
     var q=list[i++],first=i===1;
-    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=vn&accept-language=vi'+(inHCM?'&viewbox=106.35,11.20,107.05,10.35&bounded=1':'')+'&q='+encodeURIComponent(q))
-      .then(function(r){return r.json()})
-      .then(function(j){var g=j&&j.length?pick(j,q,first):null;return g||next()});
+    return nomFetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=vn&accept-language=vi'+(inHCM?'&viewbox=106.35,11.20,107.05,10.35&bounded=1':'')+'&q='+encodeURIComponent(q))
+      .then(function(j){var g=j&&j.length?pick(j,q,first):null;return g||next()},function(){return next()});
   }
   function photon(){
-    return fetch('https://photon.komoot.io/api/?limit=5&lat=10.80&lon=106.68&q='+encodeURIComponent(list[0]))
-      .then(function(r){return r.json()})
+    return tfetch('https://photon.komoot.io/api/?limit=5&lat=10.80&lon=106.68&q='+encodeURIComponent(list[0]),10000)
       .then(function(j){
         var fs=(j&&j.features)||[];
         var arr=fs.map(function(f){var p=f.properties||{};return {lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],display_name:[p.housenumber,p.street||p.name,p.district,p.city,p.state].filter(Boolean).join(', ')}}).filter(function(x){return x.lat>8&&x.lat<24});
@@ -457,9 +473,17 @@ function geocode(addr){
   return next();
 }
 function route(pts){
-  return fetch('https://router.project-osrm.org/route/v1/driving/'+pts.map(function(p){return p.lon+','+p.lat}).join(';')+'?overview=false')
-    .then(function(r){return r.json()})
-    .then(function(j){if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('Không tìm được đường đi');return j.routes[0]});
+  var c=pts.map(function(p){return p.lon+','+p.lat}).join(';');
+  function ok(j){if(!j||j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('Không tìm được đường đi');return j.routes[0]}
+  return tfetch('https://router.project-osrm.org/route/v1/driving/'+c+'?overview=false',12000).then(ok)
+    .catch(function(){return tfetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+c+'?overview=false',12000).then(ok)})
+    .catch(function(){ // không có mạng bản đồ: ước tính theo đường chim bay x 1.35
+      var legs=[],tot=0;
+      for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i],R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180;
+        var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+        var d=2*R*Math.asin(Math.sqrt(h))*1.35;legs.push({distance:d});tot+=d}
+      return {distance:tot,duration:tot/25000*3600,legs:legs,est:true};
+    });
 }
 function showFound(el,g){el.classList.remove('err');el.textContent=(g.exact?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(g.exact?'':' (gần đúng – kiểm tra lại)')}
 function calc(){
@@ -468,19 +492,23 @@ function calc(){
   $('bCalc').disabled=true;$('bCalc').textContent='⏳ Đang tính…';$('calcMsg').innerHTML='';
   var pts=[],bad=false;
   function one(addr,el){return geocode(addr).then(function(g){showFound(el,g);return g},function(){el.classList.add('err');el.textContent='✖ Không tìm thấy địa chỉ này – ghi rõ số nhà, tên đường, quận';bad=true;return null})}
+  var btn=$('bCalc'),safety=setTimeout(function(){btn.disabled=false;btn.textContent='🧮 Tính quãng đường & chi phí'},90000);
+  btn.textContent='⏳ Đang tìm điểm đi…';
   var chain=one(f,$('gFrom')).then(function(g){pts.push(g)});
-  ins.forEach(function(inp){var g=inp.parentNode.parentNode.querySelector('.gTo');chain=chain.then(function(){return one(inp.value.trim(),g)}).then(function(x){pts.push(x)})});
-  chain.then(function(){if(bad)throw new Error('Có địa chỉ chưa tìm thấy');return route(pts)})
+  ins.forEach(function(inp,k){var g=inp.parentNode.parentNode.querySelector('.gTo');chain=chain.then(function(){btn.textContent='⏳ Đang tìm điểm đến '+(ins.length>1?(k+1)+'/'+ins.length:'')+'…';return one(inp.value.trim(),g)}).then(function(x){pts.push(x)})});
+  chain.then(function(){if(bad)throw new Error('Có địa chỉ chưa tìm thấy');btn.textContent='⏳ Đang tính đường đi…';return route(pts)})
   .then(function(r){
     var km=Math.round(r.distance/100)/10;$('fKm').value=km;stale=false;
     var legs=(r.legs||[]).map(function(l,i){return (i===0?'Điểm đi':'Đ'+i)+' → Đ'+(i+1)+': '+(Math.round(l.distance/100)/10)+' km'}).join(' · ');
-    $('calcMsg').innerHTML='<div class="msg ok">Tổng quãng đường khoảng <b>'+km+' km</b>'+(pts.length>2?' qua '+(pts.length-1)+' điểm':'')+', đi mất khoảng '+Math.round(r.duration/60)+' phút.'+(pts.length>2&&legs?'<br>'+legs:'')+'<br>Sai thì sửa số km bên dưới.</div>';
+    $('calcMsg').innerHTML='<div class="msg ok">Tổng quãng đường khoảng <b>'+km+' km</b>'+(pts.length>2?' qua '+(pts.length-1)+' điểm':'')+', đi mất khoảng '+Math.round(r.duration/60)+' phút.'+(pts.length>2&&legs?'<br>'+legs:'')+(r.est?'<br>⚠️ Máy chủ bản đồ đang lỗi nên đây là số km <b>ước tính</b> – nên kiểm tra lại bằng Google Maps.':'')+'<br>Sai thì sửa số km bên dưới.</div>';
     updSum();
   })
   .catch(function(e){$('calcMsg').innerHTML='<div class="msg warn">'+esc(e.message||'Lỗi mạng')+'. Hãy sửa lại địa chỉ (ghi rõ tên đường, quận) rồi bấm tính lại, hoặc tự nhập số km.</div>'})
-  .then(function(){$('bCalc').disabled=false;$('bCalc').textContent='🧮 Tính quãng đường & chi phí';updMap()});
+  .then(function(){clearTimeout(safety);btn.disabled=false;btn.textContent='🧮 Tính quãng đường & chi phí';updMap()});
 }
-$('bCalc').onclick=calc;
+$('bCalc').onclick=function(){
+  try{calc()}catch(e){$('bCalc').disabled=false;$('bCalc').textContent='🧮 Tính quãng đường & chi phí';$('calcMsg').innerHTML='<div class="msg warn">Lỗi: '+esc(e.message)+'</div>'}
+};
 function updMap(){
   var f=$('fFrom').value.trim(),ts=getTos();
   $('map').innerHTML=f&&ts.length?'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(f)+'&destination='+encodeURIComponent(ts[ts.length-1])+(ts.length>1?'&waypoints='+encodeURIComponent(ts.slice(0,-1).join('|')):'')+'">🗺️ Xem đường trên Google Maps</a>':'';
