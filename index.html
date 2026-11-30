@@ -184,6 +184,8 @@ a{color:var(--brand)}
     <div><label>Phí chành (đ)</label><input id="fChanh" type="number" inputmode="numeric" placeholder="0"></div>
     <div><label>Gửi xe, cầu đường (đ)</label><input id="fOther" type="number" inputmode="numeric" placeholder="0"></div>
   </div>
+  <label class="chk"><input type="checkbox" id="fColl"> ✅ Đã thu ship của khách</label>
+  <div id="collBox" class="hide"><label>Số tiền ship đã thu của khách (đ) – tự trừ vào tổng chi phí</label><input id="fCollAmt" type="number" inputmode="numeric" placeholder="VD: 50000"></div>
   <label class="chk"><input type="checkbox" id="fCod"> 💵 Thu COD (thu tiền hàng của khách)</label>
   <div id="codBox" class="hide"><label>Số tiền COD cần thu (đ)</label><input id="fCodAmt" type="number" inputmode="numeric" placeholder="VD: 2500000"></div>
   <label class="chk"><input type="checkbox" id="fBulky"> 📦 Thêm phí cồng kềnh</label>
@@ -322,6 +324,7 @@ var FIELD_FILL={
   fChanh:function(t){var v=heardNum(t,true);if(v!=null){$('fChanh').value=v;return true}},
   fOther:function(t){var v=heardNum(t,true);if(v!=null){$('fOther').value=v;return true}},
   fBulkyItem:function(t){$('fBulkyItem').value=t.replace(/^\s*(mặt hàng|hàng)\s+/i,'');bulkyAuto=true;autoBulkyFee();return true},
+  fCollAmt:function(t){var v=heardNum(t,true);if(v!=null){$('fCollAmt').value=v;return true}},
   fCodAmt:function(t){var v=heardNum(t,true);if(v!=null){$('fCodAmt').value=v;return true}},
   fBulkyFee:function(t){var v=heardNum(t,true);if(v!=null){$('fBulkyFee').value=v;return true}},
   fNote:function(t){$('fNote').value=($('fNote').value?$('fNote').value+' ':'')+t;return true}
@@ -443,6 +446,7 @@ function parseText(txt){
   var mo=low.match(/(gui xe|cau duong|phi cau|tram thu phi|bot)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);
   if(mo)out.other=readMoney(mo[2]);
   if(/khu hoi|ca di lan ve|ca chieu ve|di ve/.test(low))out.round=true;
+  var mcl=low.match(/(da thu ship|thu ship|thu phi ship|khach da tra ship)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);if(mcl)out.coll=readMoney(mcl[2]);
   var mcod=low.match(/(thu cod|cod|thu ho|thu tien hang)[^\d]{0,15}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);if(mcod){out.cod=readMoney(mcod[2])}
   if(/cong kenh/.test(low)){out.bulky=true;var mb=low.match(/cong kenh[^\d]{0,25}(\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|ca|lit|xi|dong|d)?\s*\d*)/);if(mb)out.bulkyFee=readMoney(mb[1]);
     var mi=txt.slice(low.indexOf('cong kenh')+9).match(/^\s*(?:cho|mặt hàng|hàng|là)?\s*([^\d,.;]{2,30})/i);if(mi&&!/^\s*(phí|tiền)/i.test(mi[1]))out.bulkyItem=mi[1].trim().replace(/^./,function(c){return c.toUpperCase()})}
@@ -464,6 +468,7 @@ function doParse(){
   if(r.other!=null)$('fOther').value=r.other;
   if(r.round)$('fRound').checked=true;
   if(r.cod){setCod(true);$('fCodAmt').value=r.cod}
+  if(r.coll){setColl(true);$('fCollAmt').value=r.coll}
   if(r.bulky){setBulky(true);bulkyAuto=true;if(r.bulkyItem){$('fBulkyItem').value=r.bulkyItem;autoBulkyFee()}if(r.bulkyFee)$('fBulkyFee').value=r.bulkyFee}
   if(r.who)$('fWho').value=r.who;
   if(r.pay)setPay(r.pay);
@@ -686,7 +691,7 @@ function cur(){
   var tos=getTos(),extra=Math.max(0,tos.length-1),stopFee=extra*(set.aha.st||0);
   var aha=(round?ahaPrice(km)*2:ahaPrice(km))+stopFee,self=Math.round(fuel+wear),kmc=Math.round(tkm*(set.kmp||0)),ship=set.mode==='aha'?aha:set.mode==='km'?kmc:self;
   return {date:$('fDate').value,from:$('fFrom').value.trim(),to:tos.join(' → '),tos:tos,stopFee:stopFee,km:km,round:round,tkm:Math.round(tkm*10)/10,
-    fuel:Math.round(fuel),wear:Math.round(wear),chanh:ch,other:ot,note:$('fNote').value.trim(),who:$('fWho').value.trim(),pay:pay,mode:set.mode,aha:aha,self:self,kmc:kmc,kmp:set.kmp,ship:ship,bulky:bOn&&(bFee||bItem)?{item:bItem,fee:bFee}:null,cod:$('fCod').checked&&num($('fCodAmt').value)?{amt:num($('fCodAmt').value),recv:false}:null,total:Math.round(ship+ch+ot+bFee)};
+    fuel:Math.round(fuel),wear:Math.round(wear),chanh:ch,other:ot,note:$('fNote').value.trim(),who:$('fWho').value.trim(),pay:pay,mode:set.mode,aha:aha,self:self,kmc:kmc,kmp:set.kmp,ship:ship,bulky:bOn&&(bFee||bItem)?{item:bItem,fee:bFee}:null,cod:$('fCod').checked&&num($('fCodAmt').value)?{amt:num($('fCodAmt').value),recv:false}:null,coll:$('fColl').checked?num($('fCollAmt').value):0,gross:Math.round(ship+ch+ot+bFee),total:Math.round(ship+ch+ot+bFee-($('fColl').checked?num($('fCollAmt').value):0))};
 }
 function updSum(){
   var c=cur(),h='';
@@ -699,6 +704,7 @@ function updSum(){
   if(c.chanh)h+='<div><span>Phí chành</span><b>'+money(c.chanh)+'</b></div>';
   if(c.other)h+='<div><span>Gửi xe, cầu đường</span><b>'+money(c.other)+'</b></div>';
   if(c.bulky)h+='<div><span>Phí cồng kềnh'+(c.bulky.item?' ('+esc(c.bulky.item)+')':'')+'</span><b>'+money(c.bulky.fee)+'</b></div>';
+  if(c.coll){h+='<div><span>Cộng chi phí</span><b>'+money(c.gross)+'</b></div><div><span>✅ Đã thu ship của khách</span><b style="color:var(--ok)">− '+money(c.coll)+'</b></div>'}
   if(c.cod){h+='<div><span>💵 Thu COD (tiền hàng)</span><b>'+money(c.cod.amt)+'</b></div>';if(c.pay==='khach')h+='<div><span>→ Tổng thu của khách (COD + ship)</span><b>'+money(c.cod.amt+c.total)+'</b></div>'}
   h+='<div class="tot"><span>TỔNG CHI PHÍ</span><span>'+money(c.total)+'</span></div>';
   h+='<div class="hint" style="display:block">'+(c.pay==='khach'?'→ Khách trả: thu của khách '+(c.cod?money(c.cod.amt+c.total)+' (COD '+money(c.cod.amt)+' + ship '+money(c.total)+')':money(c.total)):'→ Công ty trả: tính vào chi phí công ty '+money(c.total))+'</div>';
@@ -707,6 +713,9 @@ function updSum(){
 $('fKm').addEventListener('input',function(){stale=false});
 $('fFrom').addEventListener('input',function(){
   var g=$('gFrom');if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale()});
+function setColl(on){$('fColl').checked=!!on;$('collBox').classList.toggle('hide',!on);if(!on)$('fCollAmt').value='';updSum()}
+$('fColl').onchange=function(){setColl(this.checked);if(this.checked){if(!$('fCollAmt').value){var c=cur();if(c.gross)$('fCollAmt').value=c.gross}$('fCollAmt').focus();$('fCollAmt').select&&$('fCollAmt').select();updSum()}};
+$('fCollAmt').addEventListener('input',updSum);
 function setCod(on){$('fCod').checked=!!on;$('codBox').classList.toggle('hide',!on);if(!on)$('fCodAmt').value='';updSum()}
 $('fCod').onchange=function(){setCod(this.checked);if(this.checked)$('fCodAmt').focus()};
 $('fCodAmt').addEventListener('input',updSum);
@@ -746,7 +755,7 @@ $('bSave').onclick=function(){
   else{var nid=Date.now();while(trips.some(function(x){return x.id===nid}))nid++;c.id=nid;c.dev=DEV;c.by=set.name||'';c.at=Date.now();trips.push(c)}
   cloudPut(c);
   save(LS_TRIPS,trips);var wasEdit=!!editId;endEdit();stale=false;
-  setTos(['']);$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';$('voice').value='';setPay('cty');setBulky(false);setCod(false);fillBulkyList();
+  setTos(['']);$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';$('voice').value='';setPay('cty');setBulky(false);setCod(false);setColl(false);fillBulkyList();
   clearFound();$('calcMsg').innerHTML='<div class="msg ok">✔ '+(wasEdit?'Đã lưu thay đổi.':'Đã lưu chuyến đi.')+'</div>';$('editMsg').innerHTML='';
   $('fFrom').value=set.home||c.from;$('fRound').checked=!!set.round;
   updSum();fillMonths(c.date.slice(0,7));renderList();$('dDay').value=c.date;renderDay();checkCod();
@@ -776,6 +785,7 @@ function startEdit(t){
   $('fDate').value=t.date;$('fWho').value=t.who||'';setPay(t.pay||'cty');$('fFrom').value=t.from;setTos(t.tos||[t.to]);
   $('fKm').value=t.km||'';$('fRound').checked=!!t.round;$('fChanh').value=t.chanh||'';$('fOther').value=t.other||'';$('fNote').value=t.note||'';
   setCod(!!t.cod);if(t.cod)$('fCodAmt').value=t.cod.amt||'';
+  setColl(!!t.coll);if(t.coll)$('fCollAmt').value=t.coll;
   setBulky(!!t.bulky);if(t.bulky){$('fBulkyItem').value=t.bulky.item||'';$('fBulkyFee').value=t.bulky.fee||''}
   clearFound();$('bCalc').textContent='🧮 Tính quãng đường & chi phí';
   $('calcMsg').innerHTML='<div class="msg warn">✏️ Đang sửa chuyến ngày '+viDate(t.date)+'. Sửa xong bấm “Lưu thay đổi”.</div>';
@@ -785,7 +795,7 @@ function startEdit(t){
 }
 function endEdit(){editId=0;$('bSave').textContent='💾 Lưu chuyến đi';$('bCancelEdit').classList.add('hide');$('fDate').closest('.card').classList.remove('editing')}
 $('bCancelEdit').onclick=function(){
-  endEdit();setTos(['']);setBulky(false);setCod(false);$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';setPay('cty');
+  endEdit();setTos(['']);setBulky(false);setCod(false);setColl(false);$('fKm').value='';$('fChanh').value='';$('fOther').value='';$('fNote').value='';$('fWho').value='';setPay('cty');
   $('fDate').value=isoDate(new Date());$('fFrom').value=set.home||'';$('fRound').checked=!!set.round;$('calcMsg').innerHTML='';updSum();
 };
 $('hList').onclick=function(e){
@@ -797,15 +807,15 @@ $('hList').onclick=function(e){
   trips=trips.filter(function(t){return String(t.id)!==b.dataset.id});save(LS_TRIPS,trips);cloudDel(b.dataset.id);renderList();renderDay();
 };
 $('bCsv').onclick=function(){
-  var rows=[['Ngày','Đơn của','Ai trả ship','Điểm đi','Điểm đến','Km 1 chiều','Khứ hồi','Tổng km','Tiền xe','Phí chành','Gửi xe/cầu đường','Hàng cồng kềnh','Phí cồng kềnh','Tổng','COD cần thu','COD đã nhận','Ghi chú']];
-  monthTrips().slice().reverse().forEach(function(t){rows.push([viDate(t.date),t.who||'',payName(t.pay),t.from,t.to,t.km,t.round?'Có':'',t.tkm,t.ship!=null?t.ship:t.fuel+t.wear,t.chanh,t.other,t.bulky?t.bulky.item:'',t.bulky?t.bulky.fee:'',t.total,t.cod?t.cod.amt:'',t.cod?(t.cod.recv?'Đã nhận':'CHƯA NHẬN'):'',t.note])});
+  var rows=[['Ngày','Đơn của','Ai trả ship','Điểm đi','Điểm đến','Km 1 chiều','Khứ hồi','Tổng km','Tiền xe','Phí chành','Gửi xe/cầu đường','Hàng cồng kềnh','Phí cồng kềnh','Đã thu ship khách','Tổng','COD cần thu','COD đã nhận','Ghi chú']];
+  monthTrips().slice().reverse().forEach(function(t){rows.push([viDate(t.date),t.who||'',payName(t.pay),t.from,t.to,t.km,t.round?'Có':'',t.tkm,t.ship!=null?t.ship:t.fuel+t.wear,t.chanh,t.other,t.bulky?t.bulky.item:'',t.bulky?t.bulky.fee:'',t.coll||'',t.total,t.cod?t.cod.amt:'',t.cod?(t.cod.recv?'Đã nhận':'CHƯA NHẬN'):'',t.note])});
   var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   a.download='chi-phi-xe-'+$('hMonth').value+'.csv';document.body.appendChild(a);a.click();a.remove();
 };
 
 /* ---------- COD ---------- */
-function shipNote(t){var k=t.pay==='khach';return '<div class="shipNote '+(k?'khach':'cty')+'">🚚 Phí ship '+(k?'KHÁCH TRẢ':'CÔNG TY TRẢ')+': '+money(t.total)+(k&&t.cod?' · thu khách tổng '+money(t.cod.amt+t.total):'')+'</div>'}
+function shipNote(t){var k=t.pay==='khach';return (t.coll?'<div class="shipNote" style="background:var(--okbg);color:var(--ok)">✅ Đã thu ship khách: '+money(t.coll)+' (đã trừ)</div> ':'')+'<div class="shipNote '+(k?'khach':'cty')+'">🚚 Phí ship '+(k?'KHÁCH TRẢ':'CÔNG TY TRẢ')+': '+money(t.total)+(k&&t.cod?' · thu khách tổng '+money(t.cod.amt+t.total):'')+'</div>'}
 function codTag(t){
   if(!t.cod)return '';
   if(t.cod.recv){var d=t.cod.recvAt?new Date(t.cod.recvAt):null;return '<div><span class="tag codok" style="margin-left:0">✔ Đã nhận COD '+money(t.cod.amt)+(d?' lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1):'')+(t.cod.recvBy?' ('+esc(t.cod.recvBy)+')':'')+'</span></div>'}
@@ -838,9 +848,9 @@ setInterval(checkCod,60000);
 /* ---------- Kết sổ cuối ngày ---------- */
 function dayData(d){
   var list=trips.filter(function(t){return t.date===d}).sort(function(a,b){return a.id-b.id});
-  var o={list:list,n:list.length,km:0,ship:0,chanh:0,other:0,bulky:0,cty:0,kh:0,tot:0};
+  var o={list:list,n:list.length,km:0,ship:0,chanh:0,other:0,bulky:0,coll:0,cty:0,kh:0,tot:0};
   list.forEach(function(t){var sh=t.ship!=null?t.ship:(t.fuel||0)+(t.wear||0),bf=t.bulky?t.bulky.fee||0:0;
-    o.km+=t.tkm||0;o.ship+=sh;o.chanh+=t.chanh||0;o.other+=t.other||0;o.bulky+=bf;o.tot+=t.total;if(t.pay==='khach')o.kh+=t.total;else o.cty+=t.total});
+    o.km+=t.tkm||0;o.ship+=sh;o.chanh+=t.chanh||0;o.other+=t.other||0;o.bulky+=bf;o.coll+=t.coll||0;o.tot+=t.total;if(t.pay==='khach')o.kh+=t.total;else o.cty+=t.total});
   o.km=Math.round(o.km*10)/10;return o;
 }
 function renderDay(){
@@ -850,6 +860,7 @@ function renderDay(){
   h+='<div><span>Tiền xe</span><b>'+money(o.ship)+'</b></div>';
   if(o.chanh)h+='<div><span>Phí chành</span><b>'+money(o.chanh)+'</b></div>';
   if(o.bulky)h+='<div><span>Phí cồng kềnh</span><b>'+money(o.bulky)+'</b></div>';
+  if(o.coll)h+='<div><span>✅ Đã thu ship khách (trừ)</span><b style="color:var(--ok)">− '+money(o.coll)+'</b></div>';
   if(o.other)h+='<div><span>Gửi xe, cầu đường</span><b>'+money(o.other)+'</b></div>';
   h+='<div><span>🏢 Công ty trả</span><b>'+money(o.cty)+'</b></div><div><span>🙋 Khách trả</span><b>'+money(o.kh)+'</b></div>';
   h+='<div class="tot"><span>TỔNG NGÀY '+viDate(d).slice(0,5)+'</span><span>'+money(o.tot)+'</span></div>';
@@ -869,6 +880,7 @@ $('bCopyDay').onclick=function(){
   var L=['KẾT SỔ CHI PHÍ XE NGÀY '+viDate(d)];
   o.list.forEach(function(t,i){L.push((i+1)+'. '+(t.who?t.who+' – ':'')+t.to+': ship '+money(t.total)+' ('+(t.pay==='khach'?'KHÁCH TRẢ':'CÔNG TY TRẢ')+(t.cod?', COD '+money(t.cod.amt)+(t.cod.recv?' đã nhận':' CHƯA NHẬN'):'')+(t.bulky?', cồng kềnh '+(t.bulky.item||''):'')+')')});
   L.push('Số chuyến: '+o.n+' – '+o.km+' km');
+  if(o.coll)L.push('Đã thu ship khách: −'+money(o.coll));
   L.push('Công ty trả: '+money(o.cty));L.push('Khách trả: '+money(o.kh));L.push('TỔNG: '+money(o.tot));
   var cods=o.list.filter(function(t){return t.cod});
   if(cods.length){var all=0,got=0;cods.forEach(function(t){all+=t.cod.amt;if(t.cod.recv)got+=t.cod.amt});
