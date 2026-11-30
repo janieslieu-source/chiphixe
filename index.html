@@ -162,6 +162,7 @@ a{color:var(--brand)}
   <div class="found" id="gFrom"></div>
   <div id="toList"></div>
   <button type="button" class="btn full" id="bAddTo" style="margin-top:8px">➕ Thêm điểm đến</button>
+  <button type="button" class="btn full hide" id="bOpt" style="margin-top:8px;background:#fef3c7;color:#92400e">🔀 Tối ưu lộ trình (sắp xếp điểm cho đường ngắn nhất)</button>
   <button class="btn pri full" id="bCalc" style="margin-top:12px">🧮 Tính quãng đường &amp; chi phí</button>
   <div id="calcMsg"></div>
 
@@ -342,6 +343,7 @@ function renumTo(){
   var rows=document.querySelectorAll('#toList .toRow'),n=rows.length;
   [].forEach.call(rows,function(r,i){r.querySelector('.toLbl').textContent='🏁 Điểm đến'+(n>1?' '+(i+1):'');r.querySelector('.toDel').style.display=n>1?'':'none'});
   $('bAddTo').style.display=n>=MAX_TO?'none':'';
+  $('bOpt').classList.toggle('hide',n<2);
   $('bAddTo').textContent='➕ Thêm điểm đến ('+n+'/'+MAX_TO+')';
 }
 function addTo(v,focus){
@@ -584,6 +586,44 @@ function calcGoogle(){
     return calcFree().then(function(){$('calcMsg').innerHTML=keep.replace('Đang tính tạm bằng bản đồ miễn phí…','Dưới đây là số km tính tạm bằng bản đồ miễn phí:')+$('calcMsg').innerHTML.replace(keep,'')});
   }).then(function(){btn.disabled=false;btn.textContent='🧮 Tính quãng đường & chi phí';updMap()});
 }
+/* ---------- Tối ưu lộ trình ---------- */
+function hav(a,b){var R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180,h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);return 2*R*Math.asin(Math.sqrt(h))*1.35}
+function distMatrix(pts){
+  var c=pts.map(function(p){return p.lon+','+p.lat}).join(';');
+  function ok(j){if(!j||j.code!=='Ok'||!j.distances)throw new Error('no table');return {m:j.distances,est:false}}
+  return tfetch('https://router.project-osrm.org/table/v1/driving/'+c+'?annotations=distance',12000).then(ok)
+    .catch(function(){return tfetch('https://routing.openstreetmap.de/routed-car/table/v1/driving/'+c+'?annotations=distance',12000).then(ok)})
+    .catch(function(){return {m:pts.map(function(a){return pts.map(function(b){return hav(a,b)})}),est:true}});
+}
+function bestOrder(m,n,round){ // điểm 0 = điểm đi; thử mọi thứ tự (tối đa 5 điểm = 120 cách)
+  var idx=[],best=null,bestCost=Infinity;for(var i=1;i<=n;i++)idx.push(i);
+  function cost(o){var c=m[0][o[0]];for(var k=1;k<o.length;k++)c+=m[o[k-1]][o[k]];if(round)c+=m[o[o.length-1]][0];return c}
+  (function perm(a,l){if(l===a.length){var c=cost(a);if(c<bestCost){bestCost=c;best=a.slice()}return}
+    for(var i=l;i<a.length;i++){var t=a[l];a[l]=a[i];a[i]=t;perm(a,l+1);t=a[l];a[l]=a[i];a[i]=t}})(idx,0);
+  return {order:best,cost:bestCost,orig:cost(idx)};
+}
+$('bOpt').onclick=function(){
+  var f=$('fFrom').value.trim(),tos=getTos(),btn=$('bOpt'),lbl=btn.textContent;
+  if(!f){alert('Cần nhập điểm đi trước');return}
+  if(tos.length<2){alert('Cần ít nhất 2 điểm đến để sắp xếp');return}
+  btn.disabled=true;var pts=[],all=[f].concat(tos),bad=[];
+  var chain=Promise.resolve();
+  all.forEach(function(a,i){chain=chain.then(function(){btn.textContent='⏳ Đang tìm '+(i===0?'điểm đi':'điểm '+i)+'…';return geocode(a).then(function(g){pts[i]=g},function(){bad.push(i===0?'Điểm đi':'Điểm đến '+i)})})});
+  chain.then(function(){
+    if(bad.length)throw new Error('Chưa tìm thấy: '+bad.join(', ')+'. Sửa lại địa chỉ rồi bấm lại.');
+    btn.textContent='⏳ Đang so sánh các đường đi…';return distMatrix(pts);
+  }).then(function(res){
+    var b=bestOrder(res.m,tos.length,$('fRound').checked),newTos=b.order.map(function(i){return tos[i-1]});
+    var same=b.order.every(function(v,i){return v===i+1}),save=Math.round((b.orig-b.cost)/100)/10;
+    setTos(newTos);markStale();
+    $('calcMsg').innerHTML='<div class="msg ok">🔀 '+(same?'Thứ tự hiện tại đã là ngắn nhất.':'Đã sắp xếp lại lộ trình'+(save>0?', ngắn hơn khoảng <b>'+save+' km</b>':'')+':')+
+      '<br>'+['📍 Điểm đi'].concat(newTos.map(function(t,i){return (i+1)+'. '+esc(t)})).join('<br>')+'</div>';
+    var keep=$('calcMsg').innerHTML;
+    return Promise.resolve(calc()).then(function(){$('calcMsg').innerHTML=keep+$('calcMsg').innerHTML});
+  }).catch(function(e){$('calcMsg').innerHTML='<div class="msg warn">'+esc(e.message)+'</div>'})
+  .then(function(){btn.disabled=false;btn.textContent=lbl});
+};
+
 function calc(){
   if(set.gkey){var f0=$('fFrom').value.trim();if(!f0||!getTos().length){$('calcMsg').innerHTML='<div class="msg warn">Cần nhập đủ điểm đi và điểm đến.</div>';return}return calcGoogle()}
   $('calcMsg').innerHTML='';return calcFree();
