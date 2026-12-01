@@ -78,9 +78,15 @@ a{color:var(--brand)}
 .tag.cod{background:var(--badbg);color:var(--bad)}.tag.codok{background:var(--okbg);color:var(--ok)}
 .shipNote{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:8px;margin:4px 0}
 .shipNote.khach{background:var(--warnbg);color:var(--warn)}.shipNote.cty{background:#e8eefc;color:var(--brand)}
-.payOk{background:#0f766e;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;margin:4px 0}
+.payOk{white-space:nowrap;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;margin:4px 0}
 .tag.paid{background:#ccfbf1;color:#0f766e;margin-left:0}
-.trip.isPaid{opacity:.8}
+.trip.unpaid,.trip.isPaid{border-top:0;border-radius:12px;padding:10px 12px;margin:8px 0}
+.trip.unpaid{background:#fff5f5;border-left:6px solid var(--bad)}
+.trip.isPaid{background:#f0fdfa;border-left:6px solid #0f766e}
+.pbadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:20px;margin-bottom:4px;letter-spacing:.3px}
+.pbadge.no{background:var(--bad);color:#fff}.pbadge.yes{background:#0f766e;color:#fff}
+.pfilter{display:flex;gap:6px;margin:10px 0 4px}.pfilter button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
+.pfilter button.sel{background:var(--brand);color:#fff;border-color:var(--brand)}
 #sync{font-size:12px;opacity:.85;display:block;font-weight:400}
 </style>
 </head>
@@ -220,6 +226,7 @@ a{color:var(--brand)}
   <h2 style="display:flex;justify-content:space-between;align-items:center">📒 Sổ chuyến đi
     <select id="hMonth" style="width:auto;padding:6px 8px;font-size:14px"></select></h2>
   <div class="sum" id="hSum" style="margin-top:0"></div>
+  <div class="pfilter" id="pFilter"><button data-f="all" class="sel">Tất cả</button><button data-f="no">⏳ Chưa thanh toán</button><button data-f="yes">✅ Đã thanh toán</button></div>
   <div id="hList"></div>
   <button class="btn full" id="bCsv" style="margin-top:10px">📥 Tải file Excel (CSV) tháng này</button>
 </section>
@@ -770,17 +777,21 @@ function fillMonths(sel){
   $('hMonth').innerHTML=keys.map(function(k){var p=k.split('-');return '<option value="'+k+'"'+(k===cv?' selected':'')+'>Tháng '+p[1]+'/'+p[0]+'</option>'}).join('');
 }
 function monthTrips(){var m=$('hMonth').value;return trips.filter(function(t){return t.date.slice(0,7)===m}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id})}
+var pf='all';
+$('pFilter').onclick=function(e){var b=e.target.closest('button');if(!b)return;pf=b.dataset.f;[].forEach.call(this.children,function(x){x.classList.toggle('sel',x===b)});renderList()};
 function renderList(){
-  var list=monthTrips(),tot=0,km=0,ch=0,cty=0,kh=0,h='',lastDay='';
+  var all=monthTrips(),pdS=0,unS=0,pdN=0,unN=0;all.forEach(function(t){if(t.paid){pdS+=t.total;pdN++}else{unS+=t.total;unN++}});
+  var list=all.filter(function(t){return pf==='all'||(pf==='yes'?!!t.paid:!t.paid)}),tot=0,km=0,ch=0,cty=0,kh=0,h='',lastDay='';
   var byDay={};list.forEach(function(t){byDay[t.date]=(byDay[t.date]||0)+t.total;tot+=t.total;km+=t.tkm;ch+=t.chanh;if(t.pay==='khach')kh+=t.total;else cty+=t.total});
   list.forEach(function(t){
     if(t.date!==lastDay){lastDay=t.date;h+='<div class="day"><span>📅 '+viDate(t.date)+'</span><span>'+money(byDay[t.date])+'</span></div>'}
-    h+='<div class="trip'+(t.paid?' isPaid':'')+'"><div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+(t.by?'<span class="tag cty" style="background:#f1f5f9;color:#475569">✍️ '+esc(t.by)+'</span> ':'')+'<br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+((t.tos&&t.tos.length>1)?' <b>('+t.tos.length+' điểm)</b>':'')+'</span></span><span>'+money(t.total)+'</span></div>'+
+    h+='<div class="trip'+(t.paid?' isPaid':' unpaid')+'">'+(t.paid?'<span class="pbadge yes">✅ ĐÃ THANH TOÁN</span>':'<span class="pbadge no">⏳ CHƯA THANH TOÁN</span>')+'<div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+(t.by?'<span class="tag cty" style="background:#f1f5f9;color:#475569">✍️ '+esc(t.by)+'</span> ':'')+'<br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+((t.tos&&t.tos.length>1)?' <b>('+t.tos.length+' điểm)</b>':'')+'</span></span><span>'+money(t.total)+'</span></div>'+
       shipNote(t)+'<div class="t2">'+t.tkm+' km'+(t.round?' (khứ hồi)':'')+' · tiền xe '+money(t.ship!=null?t.ship:t.fuel+t.wear)+(t.bulky?' · cồng kềnh'+(t.bulky.item?' '+esc(t.bulky.item):'')+' '+money(t.bulky.fee):'')+(t.chanh?' · chành '+money(t.chanh):'')+(t.other?' · khác '+money(t.other):'')+(t.note?' · '+esc(t.note):'')+'</div>'+codTag(t)+
       payTag(t)+'<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
   });
+  var fb=$('pFilter').children;fb[0].textContent='Tất cả ('+all.length+')';fb[1].textContent='⏳ Chưa TT ('+unN+')';fb[2].textContent='✅ Đã TT ('+pdN+')';
   $('hList').innerHTML=h||'<p class="hint">Chưa có chuyến nào trong tháng này.</p>';
-  $('hSum').innerHTML='<div><span>Số chuyến</span><b>'+list.length+'</b></div><div><span>Tổng km</span><b>'+(Math.round(km*10)/10)+' km</b></div><div><span>Phí chành</span><b>'+money(ch)+'</b></div><div><span>🏢 Công ty trả</span><b>'+money(cty)+'</b></div><div><span>🙋 Khách trả</span><b>'+money(kh)+'</b></div><div class="tot"><span>TỔNG THÁNG</span><span>'+money(tot)+'</span></div>';
+  $('hSum').innerHTML='<div><span>Số chuyến</span><b>'+list.length+'</b></div><div><span>Tổng km</span><b>'+(Math.round(km*10)/10)+' km</b></div><div><span>Phí chành</span><b>'+money(ch)+'</b></div><div><span>🏢 Công ty trả</span><b>'+money(cty)+'</b></div><div><span>🙋 Khách trả</span><b>'+money(kh)+'</b></div><div><span>✅ Đã thanh toán ('+pdN+' đơn)</span><b style="color:#0f766e">'+money(pdS)+'</b></div><div><span>⏳ Chưa thanh toán ('+unN+' đơn)</span><b style="color:'+(unN?'var(--bad)':'#0f766e')+'">'+money(unS)+'</b></div><div class="tot"><span>TỔNG '+(pf==='all'?'THÁNG':pf==='yes'?'ĐÃ TT':'CHƯA TT')+'</span><span>'+money(tot)+'</span></div>';
 }
 $('hMonth').onchange=renderList;
 var editId=0;
