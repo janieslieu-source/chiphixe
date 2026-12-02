@@ -821,14 +821,14 @@ function monthTrips(){var m=$('hMonth').value;return trips.filter(function(t){re
 var pf='all';
 $('pFilter').onclick=function(e){var b=e.target.closest('button');if(!b)return;pf=b.dataset.f;[].forEach.call(this.children,function(x){x.classList.toggle('sel',x===b)});renderList()};
 function renderList(){
-  var all=monthTrips(),pdS=0,unS=0,pdN=0,unN=0;all.forEach(function(t){if(t.paid){pdS+=t.total;pdN++}else{unS+=t.total;unN++}});
-  var list=all.filter(function(t){return pf==='all'||(pf==='yes'?!!t.paid:!t.paid)}),tot=0,km=0,ch=0,cty=0,kh=0,h='',lastDay='';
+  var all=monthTrips(),pdS=0,unS=0,pdN=0,unN=0;all.forEach(function(t){if(!t.total)return;if(t.paid){pdS+=t.total;pdN++}else{unS+=t.total;unN++}});
+  var list=all.filter(function(t){return pf==='all'||(t.total&&(pf==='yes'?!!t.paid:!t.paid))}),tot=0,km=0,ch=0,cty=0,kh=0,h='',lastDay='';
   var byDay={};list.forEach(function(t){byDay[t.date]=(byDay[t.date]||0)+t.total;tot+=t.total;km+=t.tkm;ch+=t.chanh;var cp=ctyPart(t);cty+=cp;kh+=t.total-cp});
   list.forEach(function(t){
     if(t.date!==lastDay){lastDay=t.date;h+='<div class="day"><span>📅 '+viDate(t.date)+'</span><span>'+money(byDay[t.date])+'</span></div>'}
-    h+='<div class="trip'+(t.paid?' isPaid':' unpaid')+'">'+(t.paid?'<span class="pbadge yes">✅ ĐÃ THANH TOÁN</span>':'<span class="pbadge no">⏳ CHƯA THANH TOÁN</span>')+'<div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+(t.by?'<span class="tag cty" style="background:#f1f5f9;color:#475569">✍️ '+esc(t.by)+'</span> ':'')+'<br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+((t.tos&&t.tos.length>1)?' <b>('+t.tos.length+' điểm)</b>':'')+'</span></span><span>'+money(t.total)+'</span></div>'+
+    var z=!t.total;h+='<div class="trip'+(z?'':t.paid?' isPaid':' unpaid')+'">'+(z?'':t.paid?'<span class="pbadge yes">✅ ĐÃ THANH TOÁN</span>':'<span class="pbadge no">⏳ CHƯA THANH TOÁN</span>')+'<div class="t1"><span>'+(t.who?'👤 '+esc(t.who)+' ':'')+(t.by?'<span class="tag cty" style="background:#f1f5f9;color:#475569">✍️ '+esc(t.by)+'</span> ':'')+'<br><span style="font-weight:400">'+esc(t.from)+' → '+esc(t.to)+((t.tos&&t.tos.length>1)?' <b>('+t.tos.length+' điểm)</b>':'')+'</span></span><span>'+money(t.total)+'</span></div>'+
       shipNote(t)+'<div class="t2">'+t.tkm+' km'+(t.round?' (khứ hồi)':'')+' · tiền xe '+money(t.ship!=null?t.ship:t.fuel+t.wear)+(t.bulky?' · cồng kềnh'+(t.bulky.item?' '+esc(t.bulky.item):'')+' '+money(t.bulky.fee):'')+(t.chanh?' · chành '+money(t.chanh):'')+(t.other?' · khác '+money(t.other):'')+(t.note?' · '+esc(t.note):'')+'</div>'+(t.recv?'<div><span class="tag recv">📥 Nhận hàng'+(t.recv.garage?' – '+esc(t.recv.garage):'')+(t.recv.item?' ('+esc(t.recv.item)+')':'')+': phí chành '+money(t.recv.fee)+(t.recv.forCust?' – trả giùm khách'+(t.recv.back?' (đã thu lại)':' (CHƯA thu lại)'):' – công ty chịu')+'</span></div>':'')+codTag(t)+
-      payTag(t)+'<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
+      (z?'':payTag(t))+'<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
   });
   var fb=$('pFilter').children;fb[0].textContent='Tất cả ('+all.length+')';fb[1].textContent='⏳ Chưa TT ('+unN+')';fb[2].textContent='✅ Đã TT ('+pdN+')';
   renderRecv();
@@ -911,14 +911,14 @@ function markPaid(id,undo){
 }
 $('dPay').onclick=function(e){
   var b=e.target.closest('.payOk');if(b){markPaid(b.dataset.id);return}
-  if(e.target.closest('#bPayAll')){var d=$('dDay').value,list=trips.filter(function(t){return t.date===d&&!t.paid});
+  if(e.target.closest('#bPayAll')){var d=$('dDay').value,list=trips.filter(function(t){return t.date===d&&!t.paid&&t.total});
     if(!list.length)return;var sum=list.reduce(function(s,t){return s+t.total},0);
     if(!confirm('Đánh dấu ĐÃ THANH TOÁN tất cả '+list.length+' đơn còn lại ngày '+viDate(d)+' ('+money(sum)+')?'))return;
     list.forEach(function(t){t.paid={at:Date.now(),by:set.name||''};cloudPut(t)});save(LS_TRIPS,trips);renderList();renderDay()}
 };
 
 /* ---------- COD ---------- */
-function shipNote(t){var k=t.pay==='khach';return (t.coll?'<div class="shipNote" style="background:var(--okbg);color:var(--ok)">✅ Đã thu ship khách: '+money(t.coll)+' (đã trừ)</div> ':'')+'<div class="shipNote '+(k?'khach':'cty')+'">🚚 Phí ship '+(k?'KHÁCH TRẢ':'CÔNG TY TRẢ')+': '+money(t.total)+(k&&t.cod?' · thu khách tổng '+money(t.cod.amt+t.total):'')+'</div>'}
+function shipNote(t){if(!t.total&&t.recv)return '';var k=t.pay==='khach';return (t.coll?'<div class="shipNote" style="background:var(--okbg);color:var(--ok)">✅ Đã thu ship khách: '+money(t.coll)+' (đã trừ)</div> ':'')+'<div class="shipNote '+(k?'khach':'cty')+'">🚚 Phí ship '+(k?'KHÁCH TRẢ':'CÔNG TY TRẢ')+': '+money(t.total)+(k&&t.cod?' · thu khách tổng '+money(t.cod.amt+t.total):'')+'</div>'}
 function codTag(t){
   if(!t.cod)return '';
   if(t.cod.recv){var d=t.cod.recvAt?new Date(t.cod.recvAt):null;return '<div><span class="tag codok" style="margin-left:0">✔ Đã nhận COD '+money(t.cod.amt)+(d?' lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1):'')+(t.cod.recvBy?' ('+esc(t.cod.recvBy)+')':'')+'</span></div>'}
@@ -970,7 +970,7 @@ function renderDay(){
   h+='<div><span>🏢 Công ty trả</span><b>'+money(o.cty)+'</b></div><div><span>🙋 Khách trả</span><b>'+money(o.kh)+'</b></div>';
   h+='<div class="tot"><span>TỔNG NGÀY '+viDate(d).slice(0,5)+'</span><span>'+money(o.tot)+'</span></div>';
   $('dSum').innerHTML=h;
-  var pd=0,un=[],ph='';o.list.forEach(function(t){if(t.paid)pd+=t.total;else un.push(t)});
+  var pd=0,un=[],ph='';o.list.forEach(function(t){if(!t.total)return;if(t.paid)pd+=t.total;else un.push(t)});
   ph='<div><span><b>💳 Thanh toán đơn</b></span><b></b></div><div><span>Đã thanh toán</span><b style="color:#0f766e">'+money(pd)+'</b></div><div><span>Chưa thanh toán ('+un.length+' đơn)</span><b style="color:'+(un.length?'var(--bad)':'#0f766e')+'">'+money(o.tot-pd)+'</b></div>';
   un.forEach(function(t){ph+='<div class="codRow"><span>'+(t.who?esc(t.who):esc(t.to))+' · <b>'+money(t.total)+'</b></span><button class="payOk" data-id="'+t.id+'">💳 Đã thanh toán</button></div>'});
   if(un.length>1)ph+='<button class="btn full" id="bPayAll" style="margin-top:8px;background:#ccfbf1;color:#0f766e">💳 Đã thanh toán tất cả đơn ngày này</button>';
