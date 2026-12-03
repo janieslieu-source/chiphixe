@@ -72,6 +72,7 @@ a{color:var(--brand)}
 #bellBox .bi:first-of-type{border-top:0}
 #codWarn{background:var(--badbg);color:var(--bad);border:2px solid var(--bad);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:600}
 #codWarn button{margin-top:8px}
+#closeWarn{background:#fff7ed;color:#9a3412;border:2px solid #ea580c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:600}
 .codRow{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px dashed #cbd5e1;padding:6px 0;font-size:14px}
 .codRow:first-child{border-top:0}
 .codOk{background:var(--ok);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
@@ -101,6 +102,7 @@ a{color:var(--brand)}
 </header>
 <main>
 <div id="codWarn" class="hide"></div>
+<div id="closeWarn" class="hide"></div>
 
 <section class="card hide" id="cSet">
   <h2>⚙️ Cài đặt cách tính</h2>
@@ -155,6 +157,9 @@ a{color:var(--brand)}
     <select id="sGveh"><option value="TWO_WHEELER">Xe máy (đường xe máy)</option><option value="DRIVE">Ô tô / xe tải</option></select>
     <p class="hint">Chưa có mã thì app dùng bản đồ miễn phí (kém chính xác hơn).</p>
   </div>
+  <label>Kết sổ chuyến đi (thanh toán) bao lâu 1 lần?</label>
+  <select id="sCycle"><option value="1">Mỗi ngày</option><option value="2">2 ngày 1 lần</option><option value="3">3 ngày 1 lần</option><option value="5">5 ngày 1 lần</option><option value="7">7 ngày 1 lần</option><option value="0">Không nhắc</option></select>
+  <p class="hint">Quá hạn mà còn chuyến chưa thanh toán thì app hiện lệnh nhắc màu cam và kêu chuông.</p>
   <label class="chk"><input type="checkbox" id="sRound"> Mặc định tính cả chiều về (khứ hồi)</label>
   <p class="hint" id="sPerKm"></p>
   <button class="btn pri full" id="bSaveSet">Lưu cài đặt</button>
@@ -305,7 +310,7 @@ function perKm(){return set.fuel/100*set.price+set.wear}
 function fillSet(){
   $('sMode').value=set.mode;$('sKmP').value=set.kmp;fillAha(set.aha);
   $('sType').value=set.type;$('sFuel').value=set.fuel;$('sPrice').value=set.price;
-  $('sWear').value=set.wear;$('sHome').value=set.home;$('sName').value=set.name||'';$('sGkey').value=set.gkey||'';$('sGveh').value=set.gveh||'TWO_WHEELER';$('sRound').checked=!!set.round;showPerKm();
+  $('sWear').value=set.wear;$('sHome').value=set.home;$('sName').value=set.name||'';$('sGkey').value=set.gkey||'';$('sGveh').value=set.gveh||'TWO_WHEELER';$('sRound').checked=!!set.round;$('sCycle').value=String(cycleDays());showPerKm();
 }
 function fillAha(a){$('aK1').value=a.k1;$('aP1').value=a.p1;$('aK2').value=a.k2;$('aP2').value=a.p2;$('aPk').value=a.pk;$('aSt').value=a.st!=null?a.st:AHA.st;$('ahaBox').style.display=$('sMode').value==='aha'?'':'none';$('kmBox').style.display=$('sMode').value==='km'?'':'none'}
 $('sMode').onchange=function(){$('ahaBox').style.display=this.value==='aha'?'':'none';$('kmBox').style.display=this.value==='km'?'':'none'};
@@ -318,8 +323,8 @@ $('bSet').onclick=function(){$('cSet').classList.toggle('hide');fillSet()};
 $('sType').onchange=function(){var d=DEF[this.value];$('sFuel').value=d.fuel;$('sWear').value=d.wear;showPerKm()};
 ['sFuel','sPrice','sWear'].forEach(function(id){$(id).oninput=showPerKm});
 $('bSaveSet').onclick=function(){
-  set={ver:3,kmp:num($('sKmP').value),mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),name:$('sName').value.trim(),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value};
-  save(LS_SET,set);$('cSet').classList.add('hide');
+  set={ver:3,kmp:num($('sKmP').value),mode:$('sMode').value,aha:{k1:num($('aK1').value),p1:num($('aP1').value),k2:num($('aK2').value),p2:num($('aP2').value),pk:num($('aPk').value),st:num($('aSt').value)},type:$('sType').value,fuel:num($('sFuel').value),price:num($('sPrice').value),wear:num($('sWear').value),name:$('sName').value.trim(),home:$('sHome').value.trim(),round:$('sRound').checked,gkey:$('sGkey').value.trim(),gveh:$('sGveh').value,cycle:num($('sCycle').value)};
+  save(LS_SET,set);checkClose();$('cSet').classList.add('hide');
   if(!$('fFrom').value.trim())$('fFrom').value=set.home;
   $('fRound').checked=set.round;updSum();
 };
@@ -865,7 +870,7 @@ function renderList(){
       (z?'':payTag(t))+'<button class="edit" data-id="'+t.id+'">✏️ Sửa</button><button class="del" data-id="'+t.id+'">🗑 Xóa</button></div>';
   });
   var fb=$('pFilter').children;fb[0].textContent='Tất cả ('+all.length+')';fb[1].textContent='⏳ Chưa TT ('+unN+')';fb[2].textContent='✅ Đã TT ('+pdN+')';
-  renderRecv();updMonthPaid();
+  renderRecv();updMonthPaid();checkClose();
   $('hList').innerHTML=h||'<p class="hint">Chưa có chuyến nào trong tháng này.</p>';
   $('hSum').innerHTML='<div><span>Số chuyến</span><b>'+list.length+'</b></div><div><span>Tổng km</span><b>'+(Math.round(km*10)/10)+' km</b></div><div><span>Phí chành</span><b>'+money(ch)+'</b></div><div><span>🏢 Công ty trả</span><b>'+money(cty)+'</b></div><div><span>🙋 Khách trả</span><b>'+money(kh)+'</b></div><div><span>✅ Đã thanh toán ('+pdN+' đơn)</span><b style="color:#0f766e">'+money(pdS)+'</b></div><div><span>⏳ Chưa thanh toán ('+unN+' đơn)</span><b style="color:'+(unN?'var(--bad)':'#0f766e')+'">'+money(unS)+'</b></div><div class="tot"><span>TỔNG '+(pf==='all'?'THÁNG':pf==='yes'?'ĐÃ TT':'CHƯA TT')+'</span><span>'+money(tot)+'</span></div>';
 }
@@ -987,8 +992,28 @@ function codPending(){
   var now=new Date(),today=isoDate(now),late=now.getHours()>=17;
   return trips.filter(function(t){return t.cod&&!t.cod.recv&&(t.date<today||(t.date===today&&late))}).sort(function(a,b){return a.date<b.date?-1:1});
 }
-var codRang=0;
+var codRang=0,closeRang=0;
+function cycleDays(){return set.cycle==null?3:set.cycle}
+function daysAgo(iso){var p=iso.split('-'),d=new Date(+p[0],p[1]-1,+p[2]),n=new Date();n.setHours(0,0,0,0);return Math.round((n-d)/864e5)}
+function closePending(){var cd=cycleDays();if(!cd)return [];var un=trips.filter(function(t){return t.total&&!t.paid}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  return un.length&&daysAgo(un[0].date)>=cd?un:[]}
+function checkClose(){
+  var list=closePending(),w=$('closeWarn');
+  if(!list.length){w.classList.add('hide');return}
+  var sum=list.reduce(function(s,t){return s+t.total},0),old=daysAgo(list[0].date);
+  w.innerHTML='⏰ ĐẾN HẠN KẾT SỔ CHUYẾN ĐI ('+(cycleDays()===1?'mỗi ngày':cycleDays()+' ngày 1 lần')+')<div style="font-weight:400;margin-top:4px">Còn <b>'+list.length+' chuyến chưa thanh toán</b> từ '+viDate(list[0].date).slice(0,5)+' đến '+viDate(list[list.length-1].date).slice(0,5)+' (chuyến cũ nhất đã '+old+' ngày) · tổng <b>'+money(sum)+'</b></div>'+
+    '<div class="row" style="margin-top:8px"><button class="btn" id="bCloseView" style="background:#ffedd5;color:#9a3412">📋 Xem các chuyến</button><button class="btn" id="bCloseAll" style="background:#0f766e;color:#fff">💳 Kết sổ – đã thanh toán hết</button></div>';
+  w.classList.remove('hide');
+  if(Date.now()-(closeRang||0)>2*3600000){closeRang=Date.now();beep();pendingBeep=true}
+}
+$('closeWarn').onclick=function(e){
+  if(e.target.closest('#bCloseView')){var fb=$('pFilter').children[1];fb.click();$('hList').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(e.target.closest('#bCloseAll')){var list=trips.filter(function(t){return t.total&&!t.paid});if(!list.length)return;var sum=list.reduce(function(s,t){return s+t.total},0);
+    if(!confirm('Kết sổ: đánh dấu ĐÃ THANH TOÁN '+list.length+' chuyến chưa thanh toán ('+money(sum)+')?'))return;
+    list.forEach(function(t){t.paid={at:Date.now(),by:set.name||''};cloudPut(t)});save(LS_TRIPS,trips);renderList();renderDay()}
+};
 function checkCod(){
+  checkClose();
   var list=codPending(),w=$('codWarn');
   if(!list.length){w.classList.add('hide');return}
   var sum=list.reduce(function(s,t){return s+t.cod.amt},0);
