@@ -250,6 +250,7 @@ a{color:var(--brand)}
   <h2 style="display:flex;justify-content:space-between;align-items:center">🧾 Kết sổ cuối ngày
     <input id="dDay" type="date" style="width:auto;padding:6px 8px;font-size:14px"></h2>
   <div class="sum" id="dSum" style="margin-top:0"></div>
+  <button class="btn full hide" id="bDayPaid" style="display:block;text-align:center;margin-top:10px;background:#0f766e;color:#fff;font-size:17px;padding:14px 10px"></button>
   <div class="sum hide" id="dCod"></div>
   <div class="sum hide" id="dPay"></div>
   <button class="btn full" id="bCopyDay" style="margin-top:10px">📋 Chép kết sổ (gửi Zalo)</button>
@@ -948,9 +949,11 @@ function markPaid(id,undo){
 }
 $('dPay').onclick=function(e){
   var b=e.target.closest('.payOk');if(b){markPaid(b.dataset.id);return}
-  if(e.target.closest('#bPayAll')){var d=$('dDay').value,list=trips.filter(function(t){return t.date===d&&!t.paid&&t.total});
+};
+$('bDayPaid').onclick=function(){
+  {var d=$('dDay').value,list=trips.filter(function(t){return t.date===d&&!t.paid&&t.total});
     if(!list.length)return;var sum=list.reduce(function(s,t){return s+t.total},0);
-    if(!confirm('Đánh dấu ĐÃ THANH TOÁN tất cả '+list.length+' đơn còn lại ngày '+viDate(d)+' ('+money(sum)+')?'))return;
+    if(!confirm('Đánh dấu ĐÃ THANH TOÁN TOÀN BỘ '+list.length+' chuyến ngày '+viDate(d)+' ('+money(sum)+')?'))return;
     list.forEach(function(t){t.paid={at:Date.now(),by:set.name||''};cloudPut(t)});save(LS_TRIPS,trips);renderList();renderDay()}
 };
 
@@ -995,7 +998,7 @@ function dayData(d){
 }
 function renderDay(){
   var d=$('dDay').value||isoDate(new Date()),o=dayData(d),h='';
-  if(!o.n){$('dSum').innerHTML='<p class="hint" style="margin:0">Ngày '+viDate(d)+' chưa có chuyến nào.</p>';$('dCod').classList.add('hide');$('dPay').classList.add('hide');return}
+  if(!o.n){$('bDayPaid').classList.add('hide');$('dSum').innerHTML='<p class="hint" style="margin:0">Ngày '+viDate(d)+' chưa có chuyến nào.</p>';$('dCod').classList.add('hide');$('dPay').classList.add('hide');return}
   h+='<div><span>Số chuyến</span><b>'+o.n+'</b></div><div><span>Tổng km</span><b>'+o.km+' km</b></div>';
   h+='<div><span>Tiền xe</span><b>'+money(o.ship)+'</b></div>';
   if(o.chanh)h+='<div><span>Phí chành</span><b>'+money(o.chanh)+'</b></div>';
@@ -1011,7 +1014,9 @@ function renderDay(){
   var pd=0,un=[],ph='';o.list.forEach(function(t){if(!t.total)return;if(t.paid)pd+=t.total;else un.push(t)});
   ph='<div><span><b>💳 Thanh toán đơn</b></span><b></b></div><div><span>Đã thanh toán</span><b style="color:#0f766e">'+money(pd)+'</b></div><div><span>Chưa thanh toán ('+un.length+' đơn)</span><b style="color:'+(un.length?'var(--bad)':'#0f766e')+'">'+money(o.tot-pd)+'</b></div>';
   un.forEach(function(t){ph+='<div class="codRow"><span>'+(t.who?esc(t.who):esc(t.to))+' · <b>'+money(t.total)+'</b></span><button class="payOk" data-id="'+t.id+'">💳 Đã thanh toán</button></div>'});
-  if(un.length>1)ph+='<button class="btn full" id="bPayAll" style="margin-top:8px;background:#ccfbf1;color:#0f766e">💳 Đã thanh toán tất cả đơn ngày này</button>';
+  var bp=$('bDayPaid'),unS=un.reduce(function(s,t){return s+t.total},0);bp.classList.toggle('hide',!o.tot);
+  if(un.length){bp.disabled=false;bp.style.background='#0f766e';bp.style.color='#fff';bp.innerHTML='💳 Đã thanh toán toàn bộ chuyến ngày '+viDate(d).slice(0,5)+'<span style="display:block;font-size:14px;font-weight:400;margin-top:4px">'+un.length+' chuyến chưa thanh toán · '+money(unS)+'</span>'}
+  else{bp.disabled=true;bp.style.opacity='1';bp.style.background='#ccfbf1';bp.style.color='#0f766e';bp.innerHTML='✅ Đã thanh toán toàn bộ chuyến ngày '+viDate(d).slice(0,5)}
   $('dPay').innerHTML=ph;$('dPay').classList.remove('hide');
   var cods=o.list.filter(function(t){return t.cod}),dc=$('dCod');
   if(!cods.length){dc.classList.add('hide')}else{
