@@ -55,6 +55,11 @@ input:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--brand)}
 .toHead{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted);margin-bottom:4px}
 .toDel{background:none;border:0;color:var(--bad);font-size:14px;cursor:pointer;padding:2px 4px}
 .fm{position:relative}
+.sugBox{border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:4px;max-height:300px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.sugBox .sgh{padding:6px 12px;font-size:12px;font-weight:700;color:#64748b;background:#f8fafc}
+.sugBox .sgi{padding:10px 12px;border-top:1px solid #f1f5f9;font-size:15px;cursor:pointer;line-height:1.3}
+.sugBox .sgi small{display:block;color:#64748b;font-size:12px}
+.sugBox .sgi:active,.sugBox .sgi:hover{background:#eef2ff}
 .fm input{padding-right:52px}
 .fm .fmic{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:38px;border:0;border-radius:9px;background:#e8eefc;font-size:18px;cursor:pointer}
 .fm .fmic.on{background:var(--bad);animation:pulse 1.2s infinite}
@@ -306,7 +311,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026120801';
+window.XE_BUILD='2026120901';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -443,6 +448,7 @@ function wrapMic(inp,id){
   b.onclick=function(){listenField(id,b,inp)};w.appendChild(b);
 }
 Object.keys(FIELD_FILL).forEach(function(id){if(id!=='fTo')wrapMic($(id),id)});
+attachSuggest($('fFrom'));
 
 /* ---------- Nhiều điểm đến ---------- */
 var MAX_TO=5;
@@ -460,7 +466,7 @@ function addTo(v,focus){
   var row=document.createElement('div');row.className='toRow';
   row.innerHTML='<div class="toHead"><span class="toLbl"></span><button type="button" class="toDel">✖ Bỏ điểm này</button></div>';
   var inp=document.createElement('input');inp.className='fTo';inp.placeholder='Địa chỉ điểm đến';inp.value=v||'';
-  row.appendChild(inp);wrapMic(inp,'fTo');
+  row.appendChild(inp);wrapMic(inp,'fTo');attachSuggest(inp);
   var g=document.createElement('div');g.className='found gTo';row.appendChild(g);
   row.querySelector('.toDel').onclick=function(){row.remove();renumTo();markStale();updSum()};
   inp.addEventListener('input',function(){if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale();updSum()});
@@ -469,6 +475,48 @@ function addTo(v,focus){
 function setTos(arr){$('toList').innerHTML='';(arr&&arr.length?arr:['']).slice(0,MAX_TO).forEach(function(v){addTo(v)});renumTo()}
 function clearFound(){[].forEach.call(document.querySelectorAll('.gTo'),function(g){g.textContent=''});$('gFrom').textContent=''}
 var stale=false;
+/* ---------- Gợi ý địa điểm (giống Ahamove) ---------- */
+function recentPlaces(){var c={},lab={};
+  if(set.home){var hk=noAcc(set.home).trim();c[hk]=1000;lab[hk]=set.home}
+  trips.forEach(function(t){[t.from].concat(t.tos||[t.to]).forEach(function(a){a=String(a||'').trim();if(!a||/^📥|^📤/.test(a))return;var k=noAcc(a).trim();c[k]=(c[k]||0)+1+((t.at||0)/1e13);lab[k]=lab[k]||a})});
+  return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(k){return lab[k]})}
+function onlineSug(q){
+  if(set.gkey)return fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':set.gkey},
+      body:JSON.stringify({input:q,languageCode:'vi',regionCode:'vn',locationBias:{circle:{center:{latitude:10.80,longitude:106.68},radius:50000}}})})
+    .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return (j.suggestions||[]).map(function(x){var p=x.placePrediction||{},sf=p.structuredFormat||{};return {t:(sf.mainText&&sf.mainText.text)||(p.text&&p.text.text)||'',s:(sf.secondaryText&&sf.secondaryText.text)||'',v:(p.text&&p.text.text)||''}}).filter(function(x){return x.v})})
+    .catch(function(){set.gkeyNoPlaces=1;return photonSug(q)});
+  return photonSug(q);
+}
+function photonSug(q){
+  return tfetch('https://photon.komoot.io/api/?limit=6&lang=default&lat=10.80&lon=106.68&bbox=106.30,10.30,107.10,11.20&q='+encodeURIComponent(q),8000).then(function(j){
+    var seen={};return (j.features||[]).map(function(f){var p=f.properties||{},line1=[p.housenumber,p.street].filter(Boolean).join(' '),nm=p.name&&p.name!==line1?p.name:'';
+      var t=nm||line1||p.city||'',s=[nm?line1:'',p.district||p.locality,p.city||p.county].filter(Boolean).join(', ');return {t:t,s:s,v:[t,s].filter(Boolean).join(', ')}})
+      .filter(function(x){var k=noAcc(x.v);if(!x.t||seen[k])return false;seen[k]=1;return true})}).catch(function(){return []});
+}
+function attachSuggest(inp){
+  var box=document.createElement('div');box.className='sugBox hide';var w=inp.parentNode;w.parentNode.insertBefore(box,w.nextSibling);
+  var timer=0,seq=0,picking=false;
+  function hide(){box.classList.add('hide')}
+  function show(rec,onl,q){
+    var h='';if(rec.length)h+='<div class="sgh">'+(q?'🕘 ĐỊA ĐIỂM ĐÃ ĐI':'📌 ĐỊA ĐIỂM HAY ĐI')+'</div>'+rec.map(function(a){return '<div class="sgi" data-v="'+esc(a)+'">🕘 '+esc(a)+'</div>'}).join('');
+    if(onl==='wait')h+='<div class="sgh">📍 Đang tìm gợi ý…</div>';
+    else if(onl&&onl.length)h+='<div class="sgh">📍 GỢI Ý ĐỊA ĐIỂM</div>'+onl.map(function(x){return '<div class="sgi" data-v="'+esc(x.v)+'">📍 '+esc(x.t)+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</div>'}).join('');
+    box.innerHTML=h;box.classList.toggle('hide',!h);
+  }
+  function run(){
+    var q=inp.value.trim(),nq=noAcc(q).trim(),words=nq.split(/\s+/).filter(Boolean),cur=noAcc(q).trim();
+    var rec=recentPlaces().filter(function(a){var k=noAcc(a);return k.trim()!==cur&&words.every(function(w){return k.indexOf(w)>=0})}).slice(0,q?4:6);
+    if(q.length<3){show(rec,null,q);return}
+    show(rec,'wait',q);var my=++seq;clearTimeout(timer);
+    timer=setTimeout(function(){onlineSug(q).then(function(r){if(my!==seq||document.activeElement!==inp)return;
+      r=r.filter(function(x){return !rec.some(function(a){return noAcc(a)===noAcc(x.v)})}).slice(0,6);show(rec,r,q)})},450);
+  }
+  inp.addEventListener('input',function(){if(picking)return;run()});
+  inp.addEventListener('focus',function(){run();setTimeout(function(){var r=inp.getBoundingClientRect();if(r.top>window.innerHeight*0.35)window.scrollBy({top:r.top-110,behavior:'smooth'})},250)});
+  inp.addEventListener('blur',function(){setTimeout(hide,250)});
+  box.addEventListener('mousedown',function(e){e.preventDefault()});
+  box.addEventListener('click',function(e){var it=e.target.closest('.sgi');if(!it)return;picking=true;inp.value=it.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false;seq++;hide();inp.blur()});
+}
 function markStale(){stale=true;$('bCalc').textContent='🔄 Tính lại quãng đường & chi phí'}
 $('bAddTo').onclick=function(){addTo('',true)};
 var ORD={nhat:1,mot:1,hai:2,ba:3,tu:4,bon:4,nam:5,'1':1,'2':2,'3':3,'4':4,'5':5};
