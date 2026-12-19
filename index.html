@@ -271,6 +271,7 @@ a{color:var(--brand)}
   <div class="sum" id="unSum" style="margin-top:0"></div>
   <div id="unDays"></div>
   <div class="row" id="unBtns" style="margin-top:10px"><button class="btn" id="bUnCopy">📋 Chép tổng (gửi Zalo)</button><button class="btn" id="bUnPay" style="background:#0f766e;color:#fff">💳 Đã thanh toán tất cả</button></div>
+  <button class="btn full" id="bUnXls" style="margin-top:8px;background:#15803d;color:#fff">📊 Xuất file Excel các chuyến chưa thanh toán</button>
 </section>
 
 <section class="card">
@@ -311,7 +312,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026120901';
+window.XE_BUILD='2026121901';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -996,6 +997,41 @@ $('bUnPay').onclick=function(){
   var L=unpaidAll();if(!L.length)return;var s=L.reduce(function(a,t){return a+t.total},0);
   if(!confirm('Đánh dấu ĐÃ THANH TOÁN tất cả '+L.length+' chuyến chưa thanh toán ('+money(s)+')?'))return;
   L.forEach(function(t){t.paid={at:Date.now(),by:set.name||''};cloudPut(t)});save(LS_TRIPS,trips);renderList();renderDay();
+};
+function loadExcelJS(){if(window.ExcelJS)return Promise.resolve(window.ExcelJS);return new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=function(){window.ExcelJS?ok(window.ExcelJS):no()};sc.onerror=no;document.head.appendChild(sc);setTimeout(no,20000)})}
+function unRows(L){return L.map(function(t,i){var sh=t.ship!=null?t.ship:(t.fuel||0)+(t.wear||0),cg=(t.recv?t.recv.fee||0:0)+(t.send?t.send.fee||0:0);
+  return [i+1,viDate(t.date),t.who||'',t.from||'',t.to||'',t.tkm||0,sh,t.chanh||0,t.other||0,t.bulky?t.bulky.fee||0:0,cg,t.buy?t.buy.amt||0:0,t.coll?-t.coll:0,t.total||0,t.note||'']})}
+function saveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
+$('bUnXls').onclick=function(){
+  var L=unpaidAll(),o=sumData(L);if(!L.length)return;
+  var btn=$('bUnXls'),lbl=btn.textContent,today=viDate(isoDate(new Date())),fname='chuyen-chua-thanh-toan-'+isoDate(new Date())+'.xlsx';
+  var H=['STT','Ngày','Đơn của','Điểm đi','Điểm đến','Km','Tiền xe','Phí chành','Gửi xe, cầu đường','Phí cồng kềnh','Phí nhận / gửi hàng','Mua hàng cho công ty','Đã thu ship khách (trừ)','Thành tiền','Ghi chú'];
+  var R=unRows(L),title='TỔNG CHUYẾN ĐI CHƯA THANH TOÁN (đến '+today+')';
+  var tot=['','TỔNG CỘNG','','',o.n+' chuyến',o.km,o.ship,o.chanh,o.other,o.bulky,o.recv+o.send+o.adv,o.buy,o.coll?-o.coll:0,o.tot,''];
+  btn.textContent='⏳ Đang tạo file Excel…';btn.disabled=true;
+  function end(){btn.textContent=lbl;btn.disabled=false}
+  loadExcelJS().then(function(EX){
+    var wb=new EX.Workbook(),ws=wb.addWorksheet('Chưa thanh toán',{views:[{state:'frozen',ySplit:3}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+    var W=[5,11,14,30,40,7,11,11,11,11,12,12,12,13,20];ws.columns=W.map(function(w){return {width:w}});
+    var bd={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
+    ws.mergeCells(1,1,1,H.length);var c=ws.getCell(1,1);c.value=title;c.font={bold:true,size:15,color:{argb:'FFB91C1C'}};c.alignment={horizontal:'center',vertical:'middle'};ws.getRow(1).height=26;
+    ws.mergeCells(2,1,2,H.length);c=ws.getCell(2,1);c.value='Người lập: '+(set.name||'')+'   ·   Từ ngày '+viDate(L[0].date)+' đến '+viDate(L[L.length-1].date)+'   ·   '+o.n+' chuyến – '+o.km+' km';c.font={italic:true,color:{argb:'FF475569'}};c.alignment={horizontal:'center'};
+    var hr=ws.addRow(H);hr.height=32;hr.eachCell(function(c){c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1D4ED8'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=bd});
+    R.forEach(function(r,i){var row=ws.addRow(r);row.eachCell({includeEmpty:true},function(c,k){c.border=bd;c.alignment={vertical:'top',wrapText:k>=3&&k<=5||k===15,horizontal:k===1||k===2||k===6?'center':undefined};if(k>=7&&k<=14)c.numFmt='#,##0;-#,##0;""';if(k===6)c.numFmt='0.0';if(i%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8FAFC'}}});row.getCell(14).font={bold:true}});
+    var tr=ws.addRow(tot);tr.height=24;tr.eachCell({includeEmpty:true},function(c,k){c.border=bd;c.font={bold:true,size:k===14?13:11,color:{argb:k===14?'FFB91C1C':'FF0F172A'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE68A'}};c.alignment={vertical:'middle',horizontal:k===6?'center':undefined};if(k>=7&&k<=14)c.numFmt='#,##0;-#,##0;""';if(k===6)c.numFmt='0.0'});
+    ws.addRow([]);var sr=ws.addRow(['','','TỔNG CHƯA THANH TOÁN:','','','','','','','','','','',o.tot]);ws.mergeCells(sr.number,3,sr.number,13);sr.getCell(3).font={bold:true,size:13};sr.getCell(3).alignment={horizontal:'right'};sr.getCell(14).font={bold:true,size:13,color:{argb:'FFB91C1C'}};sr.getCell(14).numFmt='#,##0" đ"';
+    var w2=wb.addWorksheet('Theo từng ngày');w2.columns=[{width:14},{width:12},{width:18}];
+    var h2=w2.addRow(['Ngày','Số chuyến','Thành tiền']);h2.eachCell(function(c){c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1D4ED8'}};c.border=bd;c.alignment={horizontal:'center'}});
+    var by={},ks=[];L.forEach(function(t){if(!by[t.date]){by[t.date]={n:0,s:0};ks.push(t.date)}by[t.date].n++;by[t.date].s+=t.total});
+    ks.forEach(function(k){var r=w2.addRow([viDate(k),by[k].n,by[k].s]);r.eachCell(function(c){c.border=bd});r.getCell(2).alignment={horizontal:'center'};r.getCell(3).numFmt='#,##0'});
+    var t2=w2.addRow(['TỔNG',o.n,o.tot]);t2.eachCell(function(c){c.border=bd;c.font={bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE68A'}}});t2.getCell(2).alignment={horizontal:'center'};t2.getCell(3).numFmt='#,##0';
+    return wb.xlsx.writeBuffer().then(function(buf){saveBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),fname);end()});
+  }).catch(function(){
+    function td(v,st){return '<td style="border:1px solid #999;'+(st||'')+'">'+esc(String(v==null?'':v))+'</td>'}
+    var h='<html><head><meta charset="utf-8"></head><body><table><tr><td colspan="'+H.length+'" style="font-size:16pt;font-weight:bold;color:#b91c1c;text-align:center">'+esc(title)+'</td></tr><tr>'+H.map(function(x){return td(x,'background:#1d4ed8;color:#fff;font-weight:bold')}).join('')+'</tr>';
+    R.concat([tot]).forEach(function(r,i){h+='<tr>'+r.map(function(v,k){return td(k>=6&&k<=13&&v!==''?(v?Number(v).toLocaleString('vi-VN'):''):v,(i===R.length?'font-weight:bold;background:#fde68a':''))}).join('')+'</tr>'});
+    h+='</table></body></html>';saveBlob(new Blob(['\ufeff'+h],{type:'application/vnd.ms-excel'}),fname.replace('.xlsx','.xls'));end();
+  });
 };
 function renderPaidHist(){
   var m=$('hMonth').value,p=m.split('-');$('pyMonthLbl').textContent='– tháng '+p[1]+'/'+p[0];
