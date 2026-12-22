@@ -316,7 +316,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026122202';
+window.XE_BUILD='2026122203';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -515,6 +515,19 @@ function photonSug(q){
 function chanhPlaces(){var c={},lab={};
   trips.forEach(function(t){[t.recv&&t.recv.garage,t.send&&t.send.garage].concat(t.tos||[t.to]).forEach(function(a){a=String(a||'').trim();if(!a||!/chanh|nha xe|xe khach|van tai/.test(noAcc(a))||/^📥|^📤/.test(a))return;var k=noAcc(a).trim();c[k]=(c[k]||0)+1+(/\(\s*-?\d+\.\d+,/.test(a)?5:0);if(!lab[k]||/\(\s*-?\d+\.\d+,/.test(a))lab[k]=a})});
   return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(k){return lab[k]})}
+var OLC='23456789CFGHJMPQRVWX';
+function olcEnc(lat,lng){lat=Math.min(89.9999,Math.max(-90,lat))+90;lng=((lng+180)%360+360)%360;var c='',r=20;for(var i=0;i<4;i++){var a=Math.floor(lat/r),b=Math.floor(lng/r);c+=OLC[a]+OLC[b];lat-=a*r;lng-=b*r;r/=20}return c}
+function olcDec(code){var R=[20,1,0.05,0.0025,0.000125],lat=-90,lng=-180,rl=20,rg=20,p,i;code=code.toUpperCase().replace('+','');
+  for(p=0;p<5&&2*p+1<code.length;p++){lat+=OLC.indexOf(code[2*p])*R[p];lng+=OLC.indexOf(code[2*p+1])*R[p];rl=rg=R[p]}
+  for(i=10;i<code.length;i++){var x=OLC.indexOf(code[i]);rl/=5;rg/=4;lat+=Math.floor(x/4)*rl;lng+=(x%4)*rg}
+  return {lat:lat+rl/2,lon:lng+rg/2}}
+function olcRef(s){var n=noAcc(s);var L=[[/ha noi/,21.03,105.85],[/da nang/,16.05,108.20],[/hai phong/,20.84,106.69],[/can tho/,10.03,105.78],[/vung tau|ba ria/,10.40,107.15],[/bien hoa|dong nai|long thanh|nhon trach/,10.95,106.85],[/binh duong|thu dau mot|di an|thuan an|ben cat|tan uyen/,11.00,106.68],[/long an|tan an|ben luc|duc hoa/,10.62,106.45],[/tay ninh/,11.31,106.10],[/nha trang|khanh hoa/,12.24,109.19],[/da lat|lam dong/,11.94,108.45],[/hue\b/,16.46,107.59]];
+  for(var i=0;i<L.length;i++)if(L[i][0].test(n))return {lat:L[i][1],lon:L[i][2]};return {lat:10.78,lon:106.68}}
+function parsePlus(s){var m=String(s).match(/(?:^|[^0-9A-Z+])([23456789CFGHJMPQRVWX]{4,8})\+([23456789CFGHJMPQRVWX]{2,3})(?![0-9A-Z])/i);if(!m)return null;
+  var pre=m[1].toUpperCase(),code=pre+'+'+m[2].toUpperCase();if(pre.length%2)return null;var d;
+  if(pre.length===8)d=olcDec(code);else{var ref=olcRef(s),pad=8-pre.length,res=Math.pow(20,2-pad/2),h=res/2;d=olcDec(olcEnc(ref.lat,ref.lon).slice(0,pad)+code);
+    if(d.lat-ref.lat>h)d.lat-=res;else if(ref.lat-d.lat>h)d.lat+=res;if(d.lon-ref.lon>h)d.lon-=res;else if(ref.lon-d.lon>h)d.lon+=res}
+  d.plus=code;return d}
 function parseCoord(s){
   s=String(s||'');var m,a,b;
   function ok(x,y){if(x>=7&&x<=24&&y>=101&&y<=110)return {lat:x,lon:y};if(y>=7&&y<=24&&x>=101&&x<=110)return {lat:y,lon:x};return null}
@@ -523,6 +536,7 @@ function parseCoord(s){
   if((m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)))return ok(+m[1],+m[2]);
   m=s.match(/(\d{1,3})\s*°\s*(\d{1,2})\s*['’′]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["”″]|'')?\s*([NS])[\s,]*(\d{1,3})\s*°\s*(\d{1,2})\s*['’′]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["”″]|'')?\s*([EW])/i);
   if(m){a=+m[1]+m[2]/60+parseFloat(m[3].replace(',','.'))/3600;b=+m[5]+m[6]/60+parseFloat(m[7].replace(',','.'))/3600;return ok(a,b)}
+  if((a=parsePlus(s))&&(b=ok(a.lat,a.lon))){b.plus=a.plus;return b}
   if((m=s.match(/(?:^|[^\d.])(-?\d{1,3}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})(?![\d.])/)))return ok(+m[1],+m[2]);
   return null;
 }
@@ -548,11 +562,11 @@ function attachSuggest(inp){
   }
   function coordRun(q,c){
     var my=++seq;clearTimeout(timer);var ct=coordTxt(c);
-    box.innerHTML='<div class="sgh">🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ</div><div class="sgi sgc" data-v="'+esc(ct)+'">🧭 '+esc(ct)+'<small>⏳ Đang tìm địa chỉ của tọa độ này…</small></div>';box.classList.remove('hide');
+    box.innerHTML='<div class="sgh">'+(c.plus?'🔢 MÃ ĐỊA ĐIỂM GOOGLE (Plus Code) '+esc(c.plus)+' → tọa độ':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ')+'</div><div class="sgi sgc" data-v="'+esc(ct)+'">🧭 '+esc(ct)+'<small>⏳ Đang tìm địa chỉ của tọa độ này…</small></div>';box.classList.remove('hide');
     revGeo(c).then(function(n){if(my!==seq)return;
       var v=n?n+' ('+ct+')':ct;
       if(inp.value.trim()===q){picking=true;inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false}
-      box.innerHTML='<div class="sgh">🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ – tính đường đúng vị trí này</div><div class="sgi sgc" data-v="'+esc(v)+'">✅ '+esc(n||'Vị trí theo tọa độ')+'<small>🧭 '+esc(ct)+'</small></div>';box.classList.remove('hide');
+      box.innerHTML='<div class="sgh">'+(c.plus?'🔢 Plus Code '+esc(c.plus)+' – tính đường đúng vị trí này':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ – tính đường đúng vị trí này')+'</div><div class="sgi sgc" data-v="'+esc(v)+'">✅ '+esc(n||'Vị trí theo tọa độ')+'<small>🧭 '+esc(ct)+'</small></div>';box.classList.remove('hide');
     });
   }
   function run(){
