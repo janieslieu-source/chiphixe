@@ -317,7 +317,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026122205';
+window.XE_BUILD='2026122206';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -476,7 +476,7 @@ function addTo(v,focus){
   row.innerHTML='<div class="toHead"><span class="toLbl"></span><button type="button" class="toDel">✖ Bỏ điểm này</button></div>';
   var inp=document.createElement('input');inp.className='fTo';inp.placeholder='Địa chỉ điểm đến';inp.value=v||'';
   row.appendChild(inp);wrapMic(inp,'fTo');attachSuggest(inp);
-  var g=document.createElement('div');g.className='found gTo';row.appendChild(g);
+  var g=document.createElement('div');g.className='found gTo';row.appendChild(g);autoPlus(inp,g);
   row.querySelector('.toDel').onclick=function(){row.remove();renumTo();markStale();updSum()};
   inp.addEventListener('input',function(){if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale();updSum()});
   $('toList').appendChild(row);renumTo();if(focus)inp.focus();return inp;
@@ -485,7 +485,7 @@ window.__onShared=function(t){ // vị trí chia sẻ từ Google Maps sang app
   t=String(t||'');var c=parseCoord(t),name=t.split(/\n+/).map(function(x){return x.trim()}).filter(function(x){return x&&!/^https?:/i.test(x)}).join(', ').replace(/\s+/g,' ').trim();
   var v=c?(name?name+' ':'')+'('+coordTxt(c)+')':name;if(!v){alert('Không đọc được vị trí trong nội dung chia sẻ.');return}
   var inp=toInputs().filter(function(x){return !x.value.trim()})[0]||addTo('',false);if(!inp){alert('Đã đủ '+MAX_TO+' điểm đến.');return}
-  inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.scrollIntoView({block:'center'});
+  inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.scrollIntoView({block:'center'});inp.dispatchEvent(new Event('change'));
   alert(c?'✅ Đã thêm điểm đến theo đúng tọa độ:\n'+v:'Đã thêm điểm đến:\n'+v+'\n\n(Không có tọa độ – app sẽ tìm theo địa chỉ)');
 };
 function setTos(arr){$('toList').innerHTML='';(arr&&arr.length?arr:['']).slice(0,MAX_TO).forEach(function(v){addTo(v)});renumTo()}
@@ -582,7 +582,7 @@ function attachSuggest(inp){
     box.innerHTML='<div class="sgh">'+(c.plus?'🔢 MÃ ĐỊA ĐIỂM GOOGLE (Plus Code) '+esc(c.plus)+' → tọa độ':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ')+'</div><div class="sgi sgc" data-v="'+esc(ct)+'">🧭 '+esc(ct)+'<small>🔢 Plus Code '+plusShort(c.lat,c.lon)+' · ⏳ Đang tìm địa chỉ…</small></div>';box.classList.remove('hide');
     revGeo(c).then(function(n){if(my!==seq)return;
       var v=n?n+' ('+ct+')':ct;
-      if(inp.value.trim()===q){picking=true;inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false}
+      if(inp.value.trim()===q){picking=true;inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false;inp.dispatchEvent(new Event('change'))}
       box.innerHTML='<div class="sgh">'+(c.plus?'🔢 Plus Code '+esc(c.plus)+' – tính đường đúng vị trí này':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ – tính đường đúng vị trí này')+'</div><div class="sgi sgc" data-v="'+esc(v)+'">✅ '+esc(n||'Vị trí theo tọa độ')+'<small>🧭 '+esc(ct)+' · 🔢 Plus Code '+plusShort(c.lat,c.lon)+'</small></div>';box.classList.remove('hide');
     });
   }
@@ -601,7 +601,7 @@ function attachSuggest(inp){
   inp.addEventListener('focus',function(){run();setTimeout(function(){var r=inp.getBoundingClientRect();if(r.top>window.innerHeight*0.35)window.scrollBy({top:r.top-110,behavior:'smooth'})},250)});
   inp.addEventListener('blur',function(){setTimeout(hide,250)});
   box.addEventListener('mousedown',function(e){e.preventDefault()});
-  box.addEventListener('click',function(e){var it=e.target.closest('.sgi');if(!it)return;if(it.dataset.url){if(APP&&APP.openUrl)APP.openUrl(it.dataset.url);else window.open(it.dataset.url,'_blank');return}picking=true;inp.value=it.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false;seq++;hide();inp.blur()});
+  box.addEventListener('click',function(e){var it=e.target.closest('.sgi');if(!it)return;if(it.dataset.url){if(APP&&APP.openUrl)APP.openUrl(it.dataset.url);else window.open(it.dataset.url,'_blank');return}picking=true;inp.value=it.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false;inp.dispatchEvent(new Event('change'));seq++;hide();inp.blur()});
 }
 function markStale(){stale=true;$('bCalc').textContent='🔄 Tính lại quãng đường & chi phí'}
 $('bAddTo').onclick=function(){addTo('',true)};
@@ -835,10 +835,23 @@ function gFind(addr){ // tìm địa chỉ trên Google Maps → tên, tọa đ�
     var dn=(p.displayName&&p.displayName.text)||'',fa=String(p.formattedAddress||'').replace(/,?\s*(Việt Nam|Vietnam)\s*$/i,'');
     return {name:!dn||fa.indexOf(dn)>=0?fa||dn:dn+' – '+fa,lat:la,lon:lo,plus:pc}});
 }
+function freeFind(addr){return geocode(addr).then(function(g){return {name:String(g.name||'').replace(/ · 🧭 theo tọa độ$/,'').split(',').slice(0,4).join(','),lat:g.lat,lon:g.lon,plus:plusShort(g.lat,g.lon),free:true}})}
+function findPlus(addr){
+  if(set.gkey&&!set.gkeyNoPlaces)return gFind(addr).catch(function(){return freeFind(addr)});
+  return freeFind(addr);
+}
+function plusLine(g){return (g.free?'📍 ':'✔ Google Maps: ')+g.name+' · 🔢 Plus Code '+g.plus+' · 🧭 '+c6(g.lat,g.lon)}
 function gShowPlus(el,addr){
-  if(!el||!addr)return;gFind(addr).then(function(g){
-    el.className=el.className.replace(/\berr\b/,'');el.textContent='✔ Google Maps: '+g.name+' · 🔢 Plus Code '+g.plus+' · 🧭 '+c6(g.lat,g.lon);
-  }).catch(function(){});
+  if(!el||!addr)return;findPlus(addr).then(function(g){el.classList.remove('err');el.textContent=plusLine(g)}).catch(function(){});
+}
+function autoPlus(inp,el){ // tự tìm Plus Code khi nhập xong / chọn địa chỉ
+  var my=0;
+  function go(){var a=inp.value.trim();if(a.length<4)return;var k=++my;
+    el.className=el.className.replace(/\berr\b/,'').trim();el.textContent='⏳ Đang tìm Plus Code trên bản đồ…';
+    findPlus(a).then(function(g){if(k!==my||inp.value.trim()!==a)return;el.textContent=plusLine(g)+(stale?' · bấm “Tính” để cập nhật số km':'')},
+      function(){if(k!==my||inp.value.trim()!==a)return;el.classList.add('err');el.textContent='✖ Chưa tìm thấy địa chỉ này trên bản đồ – ghi rõ số nhà, đường, quận hoặc dán tọa độ / Plus Code'});
+  }
+  inp.addEventListener('change',go);
 }
 function calcGoogle(){
   var f=$('fFrom').value.trim(),tos=getTos(),btn=$('bCalc');
@@ -973,6 +986,7 @@ function updSum(){
   $('sum').innerHTML=h;updMap();
 }
 $('fKm').addEventListener('input',function(){stale=false});
+autoPlus($('fFrom'),$('gFrom'));
 $('fFrom').addEventListener('input',function(){
   var g=$('gFrom');if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale()});
 var rFor='khach';
