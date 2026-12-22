@@ -317,7 +317,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026122204';
+window.XE_BUILD='2026122205';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -499,11 +499,11 @@ function recentPlaces(){var c={},lab={};
 function isChanhQ(q){return /\b(chanh|nha xe|xe khach|ben xe|van tai|gui hang|kho hang|xe tai|chuyen phat)\b/.test(noAcc(q))}
 function c6(lat,lon){return Number(lat).toFixed(6)+', '+Number(lon).toFixed(6)}
 function gText(q,ch){
-  return fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':set.gkey,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.shortFormattedAddress'},
+  return fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':set.gkey,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.shortFormattedAddress,places.plusCode'},
       body:JSON.stringify({textQuery:ch&&!/\b(chanh|nha xe)\b/.test(noAcc(q))?'chành xe '+q:q,languageCode:'vi',regionCode:'VN',maxResultCount:8,locationBias:{circle:{center:{latitude:10.80,longitude:106.68},radius:50000}}})})
     .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return (j.places||[]).filter(function(p){return p.location}).map(function(p){
       var t=(p.displayName&&p.displayName.text)||'',ad=String(p.shortFormattedAddress||p.formattedAddress||'').replace(/,?\s*(Việt Nam|Vietnam)\s*$/i,''),cc=c6(p.location.latitude,p.location.longitude);
-      return {t:t,s:ad,c:cc,k:ch?'chanh':'',v:[t,ad&&ad.indexOf(t)<0?ad:''].filter(Boolean).join(', ')+' ('+cc+')'}})});
+      var pc=p.plusCode&&p.plusCode.compoundCode?String(p.plusCode.compoundCode).replace(/,?\s*(Việt Nam|Vietnam)\s*$/i,''):'';return {t:t,s:ad,c:cc,pc:pc,k:ch?'chanh':'',v:[t,ad&&ad.indexOf(t)<0?ad:''].filter(Boolean).join(', ')+' ('+cc+')'}})});
 }
 function onlineSug(q){
   var ch=isChanhQ(q),r;
@@ -528,6 +528,12 @@ function chanhPlaces(){var c={},lab={};
   return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(k){return lab[k]})}
 var OLC='23456789CFGHJMPQRVWX';
 function olcEnc(lat,lng){lat=Math.min(89.9999,Math.max(-90,lat))+90;lng=((lng+180)%360+360)%360;var c='',r=20;for(var i=0;i<4;i++){var a=Math.floor(lat/r),b=Math.floor(lng/r);c+=OLC[a]+OLC[b];lat-=a*r;lng-=b*r;r/=20}return c}
+function plusFull(lat,lng){var c=olcEnc(lat,lng),la=Math.min(89.9999,Math.max(-90,lat))+90,lo=((lng+180)%360+360)%360,r=20,i;
+  for(i=0;i<4;i++){la-=Math.floor(la/r)*r;lo-=Math.floor(lo/r)*r;r/=20}
+  var a=Math.floor(la/r),b=Math.floor(lo/r);c+=OLC[a]+OLC[b];la-=a*r;lo-=b*r;
+  var gr=Math.min(4,Math.floor(la/(r/5))),gc=Math.min(3,Math.floor(lo/(r/4)));
+  return c.slice(0,8)+'+'+c.slice(8)+OLC[gr*4+gc]}
+function plusShort(lat,lng){return plusFull(lat,lng).slice(4)}
 function olcDec(code){var R=[20,1,0.05,0.0025,0.000125],lat=-90,lng=-180,rl=20,rg=20,p,i;code=code.toUpperCase().replace('+','');
   for(p=0;p<5&&2*p+1<code.length;p++){lat+=OLC.indexOf(code[2*p])*R[p];lng+=OLC.indexOf(code[2*p+1])*R[p];rl=rg=R[p]}
   for(i=10;i<code.length;i++){var x=OLC.indexOf(code[i]);rl/=5;rg/=4;lat+=Math.floor(x/4)*rl;lng+=(x%4)*rg}
@@ -567,17 +573,17 @@ function attachSuggest(inp){
   function show(rec,onl,q){
     var h='';if(rec.length)h+='<div class="sgh">'+(q?'🕘 ĐỊA ĐIỂM ĐÃ ĐI':'📌 ĐỊA ĐIỂM HAY ĐI')+'</div>'+rec.map(function(a){return '<div class="sgi" data-v="'+esc(a)+'">🕘 '+esc(a)+'</div>'}).join('');
     if(onl==='wait')h+='<div class="sgh">📍 Đang tìm gợi ý…</div>';
-    else if(onl&&onl.length)h+='<div class="sgh">'+(onl.mq?(onl.src==='google'?'🚛 CHÀNH XE TÌM TRÊN GOOGLE MAPS (kèm tọa độ)':'🚛 GỢI Ý CHÀNH XE / ĐỊA ĐIỂM'):'📍 GỢI Ý ĐỊA ĐIỂM')+'</div>'+onl.map(function(x){return '<div class="sgi" data-v="'+esc(x.v)+'">'+(x.k==='chanh'?'🚛 ':'📍 ')+esc(x.t)+((x.s||x.c)?'<small>'+esc(x.s||'')+(x.c?(x.s?' · ':'')+'🧭 '+esc(x.c):'')+'</small>':'')+'</div>'}).join('');
+    else if(onl&&onl.length)h+='<div class="sgh">'+(onl.mq?(onl.src==='google'?'🚛 CHÀNH XE TÌM TRÊN GOOGLE MAPS (kèm tọa độ)':'🚛 GỢI Ý CHÀNH XE / ĐỊA ĐIỂM'):'📍 GỢI Ý ĐỊA ĐIỂM')+'</div>'+onl.map(function(x){return '<div class="sgi" data-v="'+esc(x.v)+'">'+(x.k==='chanh'?'🚛 ':'📍 ')+esc(x.t)+((x.s||x.c)?'<small>'+esc(x.s||'')+(x.c?(x.s?' · ':'')+'🧭 '+esc(x.c)+(x.pc?' · 🔢 '+esc(x.pc):(function(){var q=parseCoord(x.c);return q?' · 🔢 '+plusShort(q.lat,q.lon):''})()):'')+'</small>':'')+'</div>'}).join('');
     if(onl&&onl!=='wait'&&onl.mq)h+='<div class="sgi sgm" data-url="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent((/\b(chanh|nha xe)\b/.test(noAcc(onl.mq))?'':'chành xe ')+onl.mq)+'">🗺️ Mở Google Maps tìm “'+esc(onl.mq)+'”<small>Bấm giữ vào chành trên bản đồ → chép tọa độ → dán lại vào ô này</small></div>';
     box.innerHTML=h;box.classList.toggle('hide',!h);
   }
   function coordRun(q,c){
     var my=++seq;clearTimeout(timer);var ct=coordTxt(c);
-    box.innerHTML='<div class="sgh">'+(c.plus?'🔢 MÃ ĐỊA ĐIỂM GOOGLE (Plus Code) '+esc(c.plus)+' → tọa độ':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ')+'</div><div class="sgi sgc" data-v="'+esc(ct)+'">🧭 '+esc(ct)+'<small>⏳ Đang tìm địa chỉ của tọa độ này…</small></div>';box.classList.remove('hide');
+    box.innerHTML='<div class="sgh">'+(c.plus?'🔢 MÃ ĐỊA ĐIỂM GOOGLE (Plus Code) '+esc(c.plus)+' → tọa độ':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ')+'</div><div class="sgi sgc" data-v="'+esc(ct)+'">🧭 '+esc(ct)+'<small>🔢 Plus Code '+plusShort(c.lat,c.lon)+' · ⏳ Đang tìm địa chỉ…</small></div>';box.classList.remove('hide');
     revGeo(c).then(function(n){if(my!==seq)return;
       var v=n?n+' ('+ct+')':ct;
       if(inp.value.trim()===q){picking=true;inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false}
-      box.innerHTML='<div class="sgh">'+(c.plus?'🔢 Plus Code '+esc(c.plus)+' – tính đường đúng vị trí này':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ – tính đường đúng vị trí này')+'</div><div class="sgi sgc" data-v="'+esc(v)+'">✅ '+esc(n||'Vị trí theo tọa độ')+'<small>🧭 '+esc(ct)+'</small></div>';box.classList.remove('hide');
+      box.innerHTML='<div class="sgh">'+(c.plus?'🔢 Plus Code '+esc(c.plus)+' – tính đường đúng vị trí này':'🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ – tính đường đúng vị trí này')+'</div><div class="sgi sgc" data-v="'+esc(v)+'">✅ '+esc(n||'Vị trí theo tọa độ')+'<small>🧭 '+esc(ct)+' · 🔢 Plus Code '+plusShort(c.lat,c.lon)+'</small></div>';box.classList.remove('hide');
     });
   }
   function run(){
@@ -789,7 +795,7 @@ function route(pts){
 function showFound(el,g,addr){
   el.classList.remove('err');
   var hn=(addr||'').match(/^\s*(\d+[\w\/-]*)/),noHouse=hn&&g.name.indexOf(hn[1].split('/')[0])<0;
-  el.textContent=(g.exact&&!noHouse?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(noHouse?' – bản đồ miễn phí chỉ tìm tới tên đường, chưa tới số nhà nên km có thể lệch':(g.exact?'':' (gần đúng)'));
+  el.textContent=(g.exact&&!noHouse?'✔ ':'≈ ')+g.name.split(',').slice(0,4).join(',')+(noHouse?' – bản đồ miễn phí chỉ tìm tới tên đường, chưa tới số nhà nên km có thể lệch':(g.exact?'':' (gần đúng)'))+(g.lat?' · 🔢 Plus Code '+plusShort(g.lat,g.lon):'');
 }
 function gAddr(a){
   var s=a.replace(/\bp\.?\s*(\d+)/gi,'Phường $1').replace(/\bq\.?\s*(\d+)/gi,'Quận $1').replace(/\bql\s*/gi,'Quốc lộ ');
@@ -819,6 +825,21 @@ function gErrText(e){
   if(/referer|referrer|blocked/i.test(m))return 'Mã Google Maps đang chặn trang này – thêm janieslieu-source.github.io vào mục giới hạn trang web.';
   return m;
 }
+function gFind(addr){ // tìm địa chỉ trên Google Maps → tên, tọa độ, Plus Code
+  var c=parseCoord(addr);
+  if(c)return Promise.resolve({name:addr.replace(/\s*\([^)]*\)\s*$/,'').trim()||coordTxt(c),lat:c.lat,lon:c.lon,plus:plusShort(c.lat,c.lon)});
+  return fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':set.gkey,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.plusCode'},
+    body:JSON.stringify({textQuery:gAddr(addr),languageCode:'vi',regionCode:'VN',maxResultCount:1,locationBias:{circle:{center:{latitude:10.80,longitude:106.68},radius:50000}}})})
+  .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var p=j.places&&j.places[0];if(!p||!p.location)throw 0;
+    var la=p.location.latitude,lo=p.location.longitude,pc=p.plusCode&&p.plusCode.compoundCode?String(p.plusCode.compoundCode).replace(/,?\s*(Việt Nam|Vietnam)\s*$/i,''):plusShort(la,lo);
+    var dn=(p.displayName&&p.displayName.text)||'',fa=String(p.formattedAddress||'').replace(/,?\s*(Việt Nam|Vietnam)\s*$/i,'');
+    return {name:!dn||fa.indexOf(dn)>=0?fa||dn:dn+' – '+fa,lat:la,lon:lo,plus:pc}});
+}
+function gShowPlus(el,addr){
+  if(!el||!addr)return;gFind(addr).then(function(g){
+    el.className=el.className.replace(/\berr\b/,'');el.textContent='✔ Google Maps: '+g.name+' · 🔢 Plus Code '+g.plus+' · 🧭 '+c6(g.lat,g.lon);
+  }).catch(function(){});
+}
 function calcGoogle(){
   var f=$('fFrom').value.trim(),tos=getTos(),btn=$('bCalc');
   btn.disabled=true;btn.textContent='⏳ Đang hỏi Google Maps…';$('calcMsg').innerHTML='';
@@ -830,6 +851,7 @@ function calcGoogle(){
     var km=Math.round(r.distance/100)/10;$('fKm').value=km;stale=false;
     $('gFrom').className='found';$('gFrom').textContent='✔ Google Maps đã tìm thấy';
     [].forEach.call(document.querySelectorAll('.gTo'),function(g){var inp=g.parentNode.querySelector('.fTo');if(inp&&inp.value.trim()){g.className='found gTo';g.textContent='✔ Google Maps đã tìm thấy'}});
+    gShowPlus($('gFrom'),f);[].forEach.call(document.querySelectorAll('.gTo'),function(g){var inp=g.parentNode.querySelector('.fTo');if(inp&&inp.value.trim())gShowPlus(g,inp.value.trim())});
     var legs=r.legs.map(function(l,i){return (i===0?'Điểm đi':'Đ'+i)+' → Đ'+(i+1)+': '+(Math.round(l.distance/100)/10)+' km'}).join(' · ');
     $('calcMsg').innerHTML='<div class="msg ok">🗺️ Theo <b>Google Maps</b> ('+(r.mode==='TWO_WHEELER'?'đường xe máy':'đường ô tô')+'): <b>'+km+' km</b>'+(tos.length>1?' qua '+tos.length+' điểm':'')+', khoảng '+Math.round(r.duration/60)+' phút.'+(tos.length>1?'<br>'+legs:'')+'</div>';
     updSum();
