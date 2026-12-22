@@ -172,6 +172,7 @@ a{color:var(--brand)}
   <label class="chk"><input type="checkbox" id="sRound"> Mặc định tính cả chiều về (khứ hồi)</label>
   <p class="hint" id="sPerKm"></p>
   <button class="btn pri full" id="bSaveSet">Lưu cài đặt</button>
+  <a class="btn full" id="aApk" href="tai-app/" style="margin-top:10px;display:block;text-align:center;text-decoration:none;background:#16a34a;color:#fff">📱 Tải app cài đặt cho Android</a>
 </section>
 
 <section class="card">
@@ -316,7 +317,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026122203';
+window.XE_BUILD='2026122204';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -367,6 +368,9 @@ $('bSaveSet').onclick=function(){
 
 /* ---------- Ghi âm ---------- */
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,recOn=false,baseText='';
+var APP=window.AndroidApp||null; // chạy trong app Android "Chi phí xe"
+if(APP&&$('aApk'))$('aApk').style.display='none';
+if(APP&&APP.speech){SR=function(){};SR.prototype.start=function(){var me=this;window.__onSpeech=function(t){window.__onSpeech=null;if(t){var r=[{transcript:t}];r.isFinal=true;if(me.onresult)me.onresult({results:[r]})}if(me.onend)me.onend()};APP.speech('Mời nói (tiếng Việt)')};SR.prototype.stop=function(){}}
 $('bMic').onclick=function(){
   if(!SR){alert('Trình duyệt này không hỗ trợ ghi âm trực tiếp.\nHãy bấm vào ô chữ rồi dùng nút 🎤 trên bàn phím điện thoại (hoặc mở trang bằng Chrome).');$('voice').focus();return}
   if(recOn){rec.stop();return}
@@ -477,6 +481,13 @@ function addTo(v,focus){
   inp.addEventListener('input',function(){if(g.textContent){g.classList.add('err');g.textContent='✏️ Địa chỉ đã sửa – bấm “Tính lại” để cập nhật số km'}markStale();updSum()});
   $('toList').appendChild(row);renumTo();if(focus)inp.focus();return inp;
 }
+window.__onShared=function(t){ // vị trí chia sẻ từ Google Maps sang app
+  t=String(t||'');var c=parseCoord(t),name=t.split(/\n+/).map(function(x){return x.trim()}).filter(function(x){return x&&!/^https?:/i.test(x)}).join(', ').replace(/\s+/g,' ').trim();
+  var v=c?(name?name+' ':'')+'('+coordTxt(c)+')':name;if(!v){alert('Không đọc được vị trí trong nội dung chia sẻ.');return}
+  var inp=toInputs().filter(function(x){return !x.value.trim()})[0]||addTo('',false);if(!inp){alert('Đã đủ '+MAX_TO+' điểm đến.');return}
+  inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.scrollIntoView({block:'center'});
+  alert(c?'✅ Đã thêm điểm đến theo đúng tọa độ:\n'+v:'Đã thêm điểm đến:\n'+v+'\n\n(Không có tọa độ – app sẽ tìm theo địa chỉ)');
+};
 function setTos(arr){$('toList').innerHTML='';(arr&&arr.length?arr:['']).slice(0,MAX_TO).forEach(function(v){addTo(v)});renumTo()}
 function clearFound(){[].forEach.call(document.querySelectorAll('.gTo'),function(g){g.textContent=''});$('gFrom').textContent=''}
 var stale=false;
@@ -584,7 +595,7 @@ function attachSuggest(inp){
   inp.addEventListener('focus',function(){run();setTimeout(function(){var r=inp.getBoundingClientRect();if(r.top>window.innerHeight*0.35)window.scrollBy({top:r.top-110,behavior:'smooth'})},250)});
   inp.addEventListener('blur',function(){setTimeout(hide,250)});
   box.addEventListener('mousedown',function(e){e.preventDefault()});
-  box.addEventListener('click',function(e){var it=e.target.closest('.sgi');if(!it)return;if(it.dataset.url){window.open(it.dataset.url,'_blank');return}picking=true;inp.value=it.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false;seq++;hide();inp.blur()});
+  box.addEventListener('click',function(e){var it=e.target.closest('.sgi');if(!it)return;if(it.dataset.url){if(APP&&APP.openUrl)APP.openUrl(it.dataset.url);else window.open(it.dataset.url,'_blank');return}picking=true;inp.value=it.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false;seq++;hide();inp.blur()});
 }
 function markStale(){stale=true;$('bCalc').textContent='🔄 Tính lại quãng đường & chi phí'}
 $('bAddTo').onclick=function(){addTo('',true)};
@@ -1071,7 +1082,8 @@ $('bUnPay').onclick=function(){
 function loadExcelJS(){if(window.ExcelJS)return Promise.resolve(window.ExcelJS);return new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=function(){window.ExcelJS?ok(window.ExcelJS):no()};sc.onerror=no;document.head.appendChild(sc);setTimeout(no,20000)})}
 function unRows(L){return L.map(function(t,i){var sh=t.ship!=null?t.ship:(t.fuel||0)+(t.wear||0),cg=(t.recv?t.recv.fee||0:0)+(t.send?t.send.fee||0:0);
   return [i+1,viDate(t.date),t.who||'',t.from||'',t.to||'',t.tkm||0,sh,t.chanh||0,t.other||0,t.bulky?t.bulky.fee||0:0,cg,t.buy?t.buy.amt||0:0,t.coll?-t.coll:0,t.total||0,t.note||'']})}
-function saveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
+function blobB64(blob){return new Promise(function(ok,no){var fr=new FileReader();fr.onload=function(){ok(String(fr.result))};fr.onerror=no;fr.readAsDataURL(blob)})}
+function saveBlob(blob,name){if(APP&&APP.saveFile){blobB64(blob).then(function(b){APP.saveFile(name,b,false,'')});return}var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
 function buildUnXls(){
   var L=unpaidAll(),o=sumData(L);if(!L.length)return Promise.reject('empty');
   var today=viDate(isoDate(new Date())),fname='chuyen-chua-thanh-toan-'+isoDate(new Date())+'.xlsx';
@@ -1108,6 +1120,7 @@ $('bUnZalo').onclick=function(){
   if(!unpaidAll().length)return;
   unBusy('bUnZalo','⏳ Đang chuẩn bị file…',buildUnXls()).then(function(r){
     var txt=r.title+'\nSố chuyến: '+r.o.n+' – '+r.o.km+' km\nTỔNG CHƯA THANH TOÁN: '+money(r.o.tot),f;
+    if(APP&&APP.saveFile)return blobB64(r.blob).then(function(b){APP.saveFile(r.name,b,true,txt)});
     try{f=new File([r.blob],r.name,{type:r.blob.type})}catch(e){}
     if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
       return navigator.share({files:[f],title:r.title,text:txt}).catch(function(e){if(e&&e.name==='AbortError')return;throw e});
@@ -1183,8 +1196,7 @@ $('bCsv').onclick=function(){
   var rows=[['Ngày','Đơn của','Ai trả ship','Điểm đi','Điểm đến','Km 1 chiều','Khứ hồi','Tổng km','Tiền xe','Phí chành','Gửi xe/cầu đường','Hàng cồng kềnh','Phí cồng kềnh','Nhận hàng – nhà xe','Phí chành nhận hàng','Ai chịu phí chành','Đã thu lại','Gửi hàng – nhà xe','Phí gửi hàng tại chành','Ai chịu phí gửi','Đã thu lại phí gửi','Mua hàng cho công ty','Tiền mua hàng','Đã thu ship khách','Tổng','COD cần thu','COD đã nhận','Thanh toán','Ghi chú']];
   monthTrips().slice().reverse().forEach(function(t){rows.push([viDate(t.date),t.who||'',payName(t.pay),t.from,t.to,t.km,t.round?'Có':'',t.tkm,t.ship!=null?t.ship:t.fuel+t.wear,t.chanh,t.other,t.bulky?t.bulky.item:'',t.bulky?t.bulky.fee:'',t.recv?t.recv.garage:'',t.recv?t.recv.fee:'',t.recv?(t.recv.forCust?'Trả giùm khách':'Công ty chịu'):'',t.recv&&t.recv.forCust?(t.recv.back?'Đã thu lại':'CHƯA'):'',t.send?t.send.garage:'',t.send?t.send.fee:'',t.send?(t.send.forCust?'Trả giùm khách':'Công ty chịu'):'',t.send&&t.send.forCust?(t.send.back?'Đã thu lại':'CHƯA'):'',t.buy?[t.buy.item,t.buy.shop].filter(Boolean).join(' – '):'',t.buy?t.buy.amt:'',t.coll||'',t.total,t.cod?t.cod.amt:'',t.cod?(t.cod.recv?'Đã nhận':'CHƯA NHẬN'):'',t.paid?'Đã thanh toán':'Chưa',t.note])});
   var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');
-  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  a.download='chi-phi-xe-'+$('hMonth').value+'.csv';document.body.appendChild(a);a.click();a.remove();
+  saveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'chi-phi-xe-'+$('hMonth').value+'.csv');
 };
 
 function moneyOnly(v){var a=noAcc(String(v||'').toLowerCase()).trim();if(!/^\d[\d.,]*\s*(trieu|tr|nghin|ngan|k|dong|d|đ)?$/.test(a))return 0;return readMoney(a)}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="robots" content="noindex">
+<title>Tải app Chi phí xe</title>
+<link rel="icon" href="../icon-192.png">
+<style>
+  :root{--brand:#1d4ed8;--ink:#0f172a;--muted:#64748b;--card:#fff;--bg:#eef2ff}
+  @media (prefers-color-scheme: dark){:root{--ink:#e2e8f0;--muted:#94a3b8;--card:#111827;--bg:#0b1020}}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+    background:radial-gradient(120% 60% at 50% 0%,#3b82f6 0%,#1d4ed8 45%,#172554 100%) fixed;display:flex;align-items:center;justify-content:center;padding:16px}
+  .card{width:100%;max-width:420px;background:var(--card);border-radius:26px;border-top:5px solid #ef4444;padding:28px 22px;text-align:center;box-shadow:0 30px 60px -20px rgba(0,0,0,.45)}
+  .ic{width:120px;height:120px;border-radius:28px;filter:drop-shadow(0 8px 12px rgba(15,23,42,.25))}
+  h1{font-size:24px;margin:14px 0 4px} .sub{color:var(--muted);font-size:14px;margin:0}
+  .btn{display:block;margin:22px 0 10px;padding:16px;border-radius:16px;background:linear-gradient(180deg,#3b82f6,#1d4ed8);color:#fff;font-weight:700;font-size:18px;text-decoration:none;box-shadow:0 10px 20px -8px rgba(29,78,216,.7)}
+  .web{display:block;padding:12px;border-radius:14px;border:1.5px solid #c7d2fe;color:var(--brand);text-decoration:none;font-weight:600}
+  ol{text-align:left;font-size:14px;line-height:1.6;padding-left:20px;margin:18px 0 0}
+  .ver{font-size:13px;color:var(--muted);margin-top:6px}
+  .warn{display:none;text-align:left;background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b;border-radius:14px;padding:12px 14px;margin:16px 0 0;font-size:14px;line-height:1.5}
+  .chrome{display:none;margin:10px 0;padding:14px;border-radius:16px;background:#16a34a;color:#fff;font-weight:700;font-size:17px;text-decoration:none}
+  .alt{display:block;font-size:13px;color:var(--brand);margin-top:8px}
+  .win{display:block;margin:12px 0 10px;padding:14px;border-radius:16px;background:linear-gradient(180deg,#22c55e,#16a34a);color:#fff;font-weight:700;font-size:17px;text-decoration:none}
+  .wbox{text-align:left;font-size:14px;margin-top:14px;padding:12px;border-radius:14px;background:#f0fdf4;color:#14532d;border:1.5px solid #86efac}
+</style>
+</head>
+<body>
+  <div class="card">
+    <img class="ic" src="../icon-192.png" alt="">
+    <h1>Chi phí xe</h1>
+    <p class="sub">Tính chi phí xe giao hàng – chành xe – sổ chuyến đi</p>
+    <div class="warn" id="warn">⚠️ Bạn đang mở trang này trong <b id="where">Zalo / Facebook</b> – trình duyệt này <b>không tải được file cài app</b> (báo "Định dạng tập tin không được hỗ trợ").<br>👉 Bấm nút xanh lá <b>Mở bằng Chrome để tải</b> bên dưới, hoặc bấm <b>⋮</b> góc trên bên phải → <b>Mở bằng trình duyệt</b>.</div>
+    <a class="chrome" id="chrome" href="#">🌐 Mở bằng Chrome để tải</a>
+    <a class="btn" id="dl" href="ChiPhiXe.apk" download="ChiPhiXe.apk" type="application/vnd.android.package-archive">⬇️ Tải app cho Android</a>
+    <div class="ver" id="ver"></div>
+    <a class="alt" href="https://github.com/janieslieu-source/chiphixe/releases/latest/download/ChiPhiXe.apk">Không tải được? Bấm link tải dự phòng</a>
+    <a class="web" href="../">🌐 Mở bản web (iPhone / máy tính)</a>
+    <ol>
+      <li>Bấm <b>Tải app cho Android</b>.</li>
+      <li>Tải xong, bấm mở file <b>ChiPhiXe.apk</b>.</li>
+      <li>Nếu máy hỏi, bật <b>Cho phép cài từ nguồn này</b> rồi bấm <b>Cài đặt</b>.</li>
+    </ol>
+  </div>
+<script>
+  // trình duyệt trong Zalo / Facebook / Messenger / app khác không tải được file .apk → hướng dẫn mở bằng Chrome
+  (function(){ const ua = navigator.userAgent || "", android = /Android/i.test(ua);
+    const inApp = /Zalo/i.test(ua) ? "Zalo" : /FBAN|FBAV|FB_IAB|FBIOS/i.test(ua) ? "Facebook / Messenger" : /Instagram/i.test(ua) ? "Instagram" : /Line\//i.test(ua) ? "Line" : /TikTok|musical_ly|Bytedance/i.test(ua) ? "TikTok" : /ChiPhiXe-Android/i.test(ua) ? "app Chi phí xe" : /; wv\)/.test(ua) ? "ứng dụng khác" : "";
+    if (android) { const c = document.getElementById("chrome"); c.href = "intent://" + location.host + location.pathname.replace(/[^/]*$/, "") + "ChiPhiXe.apk#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end"; if (inApp) c.style.display = "block"; }
+    if (inApp) { document.getElementById("warn").style.display = "block"; document.getElementById("where").textContent = inApp; }
+  })();
+  fetch("version.json", {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(v => {
+    if (v) document.getElementById("ver").textContent = "Bản " + v.version + " · cập nhật " + v.date;
+  }).catch(() => {});
+</script>
+</body>
+</html>
