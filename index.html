@@ -59,6 +59,8 @@ input:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--brand)}
 .sugBox .sgh{padding:6px 12px;font-size:12px;font-weight:700;color:#64748b;background:#f8fafc}
 .sugBox .sgi{padding:10px 12px;border-top:1px solid #f1f5f9;font-size:15px;cursor:pointer;line-height:1.3}
 .sugBox .sgi small{display:block;color:#64748b;font-size:12px}
+.sugBox .sgc{background:#eff6ff;font-weight:600}
+.sugBox .sgw{padding:10px 12px;font-size:13px;color:#b45309;background:#fffbeb}
 .sugBox .sgi:active,.sugBox .sgi:hover{background:#eef2ff}
 .fm input{padding-right:52px}
 .fm .fmic{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:38px;border:0;border-radius:9px;background:#e8eefc;font-size:18px;cursor:pointer}
@@ -313,7 +315,7 @@ a{color:var(--brand)}
 <button id="bell" class="hide" title="Đơn mới"><span>🔔</span><span class="cnt" id="bellCnt">0</span></button>
 <div id="bellBox" class="hide"></div>
 <script>
-window.XE_BUILD='2026121902';
+window.XE_BUILD='2026122201';
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -495,6 +497,26 @@ function photonSug(q){
       var t=nm||line1||p.city||'',s=[nm?line1:'',p.district||p.locality,p.city||p.county].filter(Boolean).join(', ');return {t:t,s:s,v:[t,s].filter(Boolean).join(', ')}})
       .filter(function(x){var k=noAcc(x.v);if(!x.t||seen[k])return false;seen[k]=1;return true})}).catch(function(){return []});
 }
+function parseCoord(s){
+  s=String(s||'');var m,a,b;
+  function ok(x,y){if(x>=7&&x<=24&&y>=101&&y<=110)return {lat:x,lon:y};if(y>=7&&y<=24&&x>=101&&x<=110)return {lat:y,lon:x};return null}
+  if((m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)))return ok(+m[1],+m[2]);
+  if((m=s.match(/[?&](?:q|query|ll|destination|daddr|saddr|center)=(?:loc:)?(-?\d{1,3}\.\d+)\s*(?:,|%2C)\s*(-?\d{1,3}\.\d+)/i)))return ok(+m[1],+m[2]);
+  if((m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)))return ok(+m[1],+m[2]);
+  m=s.match(/(\d{1,3})\s*°\s*(\d{1,2})\s*['’′]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["”″]|'')?\s*([NS])[\s,]*(\d{1,3})\s*°\s*(\d{1,2})\s*['’′]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["”″]|'')?\s*([EW])/i);
+  if(m){a=+m[1]+m[2]/60+parseFloat(m[3].replace(',','.'))/3600;b=+m[5]+m[6]/60+parseFloat(m[7].replace(',','.'))/3600;return ok(a,b)}
+  if((m=s.match(/(?:^|[^\d.])(-?\d{1,3}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})(?![\d.])/)))return ok(+m[1],+m[2]);
+  return null;
+}
+function coordTxt(c){return c.lat.toFixed(6)+', '+c.lon.toFixed(6)}
+function isShortMap(s){return /(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\//i.test(s)}
+function revGeo(c){
+  function short(n){return String(n||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x&&!/^\d{5,6}$/.test(x)&&!/việt nam|vietnam/i.test(x)}).slice(0,4).join(', ')}
+  return nomFetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=vi&lat='+c.lat+'&lon='+c.lon)
+    .then(function(j){var n=short(j&&j.display_name);if(!n)throw 0;return n})
+    .catch(function(){return tfetch('https://photon.komoot.io/reverse?lat='+c.lat+'&lon='+c.lon,8000).then(function(j){var p=j.features&&j.features[0]&&j.features[0].properties;if(!p)return '';return [[p.housenumber,p.street].filter(Boolean).join(' ')||p.name,p.district||p.locality,p.city].filter(Boolean).join(', ')})})
+    .catch(function(){return ''});
+}
 function attachSuggest(inp){
   var box=document.createElement('div');box.className='sugBox hide';var w=inp.parentNode;w.parentNode.insertBefore(box,w.nextSibling);
   var timer=0,seq=0,picking=false;
@@ -505,8 +527,20 @@ function attachSuggest(inp){
     else if(onl&&onl.length)h+='<div class="sgh">📍 GỢI Ý ĐỊA ĐIỂM</div>'+onl.map(function(x){return '<div class="sgi" data-v="'+esc(x.v)+'">📍 '+esc(x.t)+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</div>'}).join('');
     box.innerHTML=h;box.classList.toggle('hide',!h);
   }
+  function coordRun(q,c){
+    var my=++seq;clearTimeout(timer);var ct=coordTxt(c);
+    box.innerHTML='<div class="sgh">🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ</div><div class="sgi sgc" data-v="'+esc(ct)+'">🧭 '+esc(ct)+'<small>⏳ Đang tìm địa chỉ của tọa độ này…</small></div>';box.classList.remove('hide');
+    revGeo(c).then(function(n){if(my!==seq)return;
+      var v=n?n+' ('+ct+')':ct;
+      if(inp.value.trim()===q){picking=true;inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));picking=false}
+      box.innerHTML='<div class="sgh">🧭 ĐÃ NHẬN DIỆN TỌA ĐỘ – tính đường đúng vị trí này</div><div class="sgi sgc" data-v="'+esc(v)+'">✅ '+esc(n||'Vị trí theo tọa độ')+'<small>🧭 '+esc(ct)+'</small></div>';box.classList.remove('hide');
+    });
+  }
   function run(){
-    var q=inp.value.trim(),nq=noAcc(q).trim(),words=nq.split(/\s+/).filter(Boolean),cur=noAcc(q).trim();
+    var q=inp.value.trim(),nq=noAcc(q).trim(),c=parseCoord(q);
+    if(c&&!/\(\s*-?\d+\.\d+,\s*-?\d+\.\d+\s*\)\s*$/.test(q)){coordRun(q,c);return}
+    if(isShortMap(q)){seq++;box.innerHTML='<div class="sgw">⚠️ Link rút gọn của Google Maps không đọc được tọa độ.<br>Cách lấy: mở Google Maps → bấm giữ vào điểm trên bản đồ → chép dãy số tọa độ (VD: 10.823100, 106.629700) → dán vào đây.</div>';box.classList.remove('hide');return}
+    var words=nq.split(/\s+/).filter(Boolean),cur=noAcc(q).trim();
     var rec=recentPlaces().filter(function(a){var k=noAcc(a);return k.trim()!==cur&&words.every(function(w){return k.indexOf(w)>=0})}).slice(0,q?4:6);
     if(q.length<3){show(rec,null,q);return}
     show(rec,'wait',q);var my=++seq;clearTimeout(timer);
@@ -665,6 +699,7 @@ function districtOf(a){
   m=l.match(/\bquan\s+([a-z]+(?:\s[a-z]+)?)/);return m?'quan '+m[1]:'';
 }
 function geocode(addr){
+  var cc=parseCoord(addr);if(cc)return Promise.resolve({lat:cc.lat,lon:cc.lon,name:(addr.replace(/\s*\([^)]*\)\s*$/,'').trim()&&!/^https?:|^-?\d/.test(addr.trim())?addr.replace(/\s*\([^)]*\)\s*$/,'').trim()+' · 🧭 theo tọa độ':'🧭 Tọa độ '+coordTxt(cc)),exact:true,coord:true});
   var ck=noAcc(addr).replace(/\s+/g,' ').trim();
   if(geoCache[ck])return Promise.resolve(geoCache[ck]);
   return geocode0(addr).then(function(g){if(g.exact){geoCache[ck]=g;var ks=Object.keys(geoCache);if(ks.length>300)delete geoCache[ks[0]];save('xe_geo',geoCache)}return g});
@@ -718,8 +753,9 @@ function gAddr(a){
   return s+', Việt Nam';
 }
 function googleRoute(f,tos,mode){
-  var body={origin:{address:gAddr(f)},destination:{address:gAddr(tos[tos.length-1])},
-    intermediates:tos.slice(0,-1).map(function(a){return {address:gAddr(a)}}),
+  function wp(a){var c=parseCoord(a);return c?{location:{latLng:{latitude:c.lat,longitude:c.lon}}}:{address:gAddr(a)}}
+  var body={origin:wp(f),destination:wp(tos[tos.length-1]),
+    intermediates:tos.slice(0,-1).map(wp),
     travelMode:mode,languageCode:'vi',regionCode:'VN',units:'METRIC'};
   var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctl)ctl.abort()},15000);
   return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',signal:ctl?ctl.signal:undefined,
